@@ -1,0 +1,30 @@
+# Illustrative CI policy only; not a deployed configuration.
+http://{{ app_domain }} {
+    @non_acme not path /.well-known/acme-challenge/*
+    redir @non_acme https://{{ app_domain }}{uri}
+}
+
+https://{{ app_domain }} {
+    handle /health {
+        reverse_proxy 127.0.0.1:{{ backend_port }}
+    }
+
+    handle /cases {
+        reverse_proxy 127.0.0.1:{{ backend_port }}
+    }
+
+    # Deny the entire operational prefix, including /runs itself.
+    handle /runs* {
+        respond 403
+    }
+
+    handle /demo-fallback* {
+        reverse_proxy 127.0.0.1:{{ backend_port }}
+    }
+
+    handle {
+        root * {{ frontend_dist }}
+        try_files {path} /index.html
+        file_server
+    }
+}

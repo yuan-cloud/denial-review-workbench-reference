@@ -1,0 +1,5 @@
+# Fictional values for offline policy tests; no live host is declared.
+app_root: /srv/workbench-example
+frontend_dist: "{{ app_root }}/frontend/dist"
+app_domain: workbench.example.invalid
+backend_port: 8000

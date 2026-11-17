@@ -1,0 +1,33 @@
+# Local environment files
+.env
+*.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+
+# Build output and caches
+dist/
+.vite/
+*.tsbuildinfo
+
+# JSONL run data (generated at runtime)
+data/runs/
+
+# Local test and temporary output
+test-results/
+playwright-report/
+coverage/
+tmp/
+*.log
+.DS_Store

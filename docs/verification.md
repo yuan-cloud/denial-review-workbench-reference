@@ -1,0 +1,78 @@
+# Verification
+
+This page records which checks were actually executed, which parts of the product they cover, and what remains unverified. All test fixtures discussed here are fictional. None of the automated checks invoked a paid model provider.
+
+## Earlier GitHub CI on a predecessor snapshot
+
+On November 11, 2026, before this repository existed, GitHub Actions ran the checked-in workflow in a separate, non-public repository on a predecessor snapshot of this source containing 101 tracked files, and all five jobs passed. That run did not execute in this repository and cannot be linked here. The first commit of this repository differs from that snapshot only in seven Markdown files (`README.md`, `AGENTS.md` and five files under `docs/`), none of which a CI job reads. This page records no CI result for this repository; its own runs are listed on its Actions tab.
+
+| CI job | Result | What it covers |
+| --- | --- | --- |
+| Backend pytest (unit + routes) | PASS: 229 passed, 73 subtests passed | Provider-free tests on Python 3.13.18, including 24 offline Caddy containment tests and the three CI-policy tests. The separately gated integration file is excluded |
+| Frontend Vitest | PASS: 198 tests in 12 files | Component and API tests, `tsc --noEmit`, and the ordinary Vite build (41 modules). CI does not run the guarded public build |
+| Owned backend GET checks | PASS: 2 passed, 19 skipped | Two permitted GET tests against a backend the fixture starts itself. The 19 paid or mutating tests are always skipped |
+| Provider-free Playwright case-list smoke | PASS: 1 test, Chromium | A built frontend and an owned loopback backend at 1280 and 390 CSS pixels: the case queue, **Explore sample** for case-002, keyboard activation of a citation with exact-quote highlighting, and no Run Review, Approve or Replay control. Not the hosted site |
+| Sensitive-term grep | PASS: no matches | Only the patterns defined in CI; not a comprehensive secret or privacy audit |
+
+That run confirms that those checks executed on the predecessor snapshot. It is not a CI result for this repository, and it does not prove that the website is running that frontend, that all third-party distribution rights are cleared, or that an authenticated production workflow exists.
+
+## Frontend build and local browser evidence
+
+On November 10, 2026, the same frontend source completed the following checks on macOS. The November 11 run above reproduced the test total, the type check and the ordinary build; the guarded public build and the artifact hash were not reproduced in that run.
+
+| Check | Result |
+| --- | --- |
+| Frozen-lockfile Bun install | 178 packages, Bun 1.3.8, with install scripts disabled |
+| Frontend unit tests | **198 passed** across 12 test files |
+| TypeScript typecheck | PASS |
+| Guarded production-mode public build | PASS, Vite 5.4.21, 41 modules |
+| `dist/index.html` SHA-256 | `88b2b55f818d04b5bb45cb7fc1dfec93eba196a7acefbfc467afc67f9c6c55d4` |
+
+The public build required `NODE_ENV=production`, the exact `VITE_API_BASE=https://workbench.yuanliu.dev`, and an absent `VITE_OPERATOR_UI`. This is a build-configuration check, **not** an authorization or deployment check.
+
+On November 11, Chromium rendered the actual compiled `index.html` and JavaScript bundle with an in-memory fixture for the case list and saved case-002 response. It did not send requests to the hosted backend.
+
+- Desktop: functional queue and case-002 walkthrough at 1440 CSS pixels.
+- Mobile: functional walkthrough at 390 CSS pixels, with a known Documents heading/badge wrapping issue.
+- Only `GET /cases` and `GET /demo-fallback/case-002` were observed by the local fixture.
+- The preview displayed three documents, two missing-document findings, source quote highlighting and a read-only next action; no Run Review, Approve or Replay controls were visible.
+
+The [case review screenshot](screenshots/public-case-002-source-evidence-desktop.png) and [queue screenshot](screenshots/public-synthetic-queue-desktop.png) were captured from this local build. They are **not screenshots of the hosted release**.
+
+## Additional source checks and a dated routing observation
+
+On November 10, 2026, a local Python 3.13.5 environment with provider keys absent passed **229 backend tests** and **73 subtests**. The offline Caddy containment suite passed 24 tests, and the CI-policy suite passed its three checks, including its 45 mutation cases. The November 11 run above reproduced the same totals.
+
+One further item concerns the hosted server, not this source. On November 10, 2026, a one-time, read-only inspection of that server's Caddy configuration found `/runs*` denied in the HTTPS routes examined. The offline fixture tests did not verify that server: they run without Caddy against checked-in fixture files. The inspection is a dated observation, not current runtime proof. It did not test TLS, backend authentication or whether the hosted site serves this frontend, and it does not cover any configuration change since. See [production boundaries](production-readiness.md).
+
+## Local quickstart and test run
+
+On November 13, 2026, the two [quickstart](quickstart.md) commands were run on Linux from a copy of this source, with Python 3.13.7, Bun 1.3.14 and no provider key in the environment. The run differed from the quickstart as written in two ways:
+
+- **Backend port.** The backend listened on port 18000 because 8000 was already in use on that machine, and `VITE_API_BASE` was set to match. The frontend used the documented port 5274. The commands were not run with port 8000.
+- **Dependencies.** Nothing was installed for the check. It reused a Python environment that already met the runtime minimums in `requirements.txt`, and frontend packages that were already installed, each at the version recorded in `frontend/bun.lock`. A fresh `pip install` or `bun install` was not run, so the check does not show that installation succeeds.
+
+With those differences:
+
+- Both processes started and listened on `127.0.0.1` only.
+- `GET /health`, `GET /cases` and `GET /demo-fallback/case-002` returned 200, and the saved snapshot contained seven events. The same route returned 404 for case-001 and case-003.
+- Headless Chromium 147 completed the quickstart walkthrough at 1440 and 390 CSS pixels: three listed cases, **Explore sample** on case-002, three documents and two missing items, keyboard activation of a citation with the exact quotation highlighted, and **Back to case queue** returning focus to the sample button. No Run Review, Approve or Replay control appeared. The browser sent only `GET /cases` and `GET /demo-fallback/case-002` to the backend.
+- An interrupt signal, as sent by Ctrl-C, stopped both processes and released both ports. No run log was written.
+
+This was a development-server check on one machine. It did not exercise a fresh installation, the documented port 8000, the hosted site, the optional operator workflow or a production build.
+
+On the same machine and date, again without installing anything, a copy of this source passed the 229 backend tests, the 24 Caddy fixture tests, the CI-policy suite with its 45 mutation cases, the TypeScript check, the ordinary build (41 modules) and all 198 frontend tests with Node.js 24.16.0 as `node`. With Bun's `node` shim first on the path instead, one timing-sensitive `RunPage` test timed out in two of two runs.
+
+## Not established by these checks
+
+- A signed-out desktop and mobile browser acceptance test of this frontend **on the hosted URL**.
+- Any GitHub CI result for this repository. The November 11 run above executed elsewhere, on a predecessor snapshot; this repository's own runs are on its Actions tab.
+- The quickstart exactly as documented. The November 13 check substituted backend port 18000 and reused installed dependencies; a fresh installation, the port-8000 commands and platforms other than that Linux machine were not tested. The CI workflow installs its own dependencies and starts the backend and a built frontend through its own harness, not through the quickstart commands.
+- The current routing, TLS or access control of any running server. The November 10 inspection above is a dated observation, and the Caddy fixture tests run offline.
+- Any release, deployment or rollback of the hosted site. This repository contains no deployment, release or rollback tooling; `build:public` is a guarded build command and the Caddy files are test fixtures.
+- Backend authentication, reviewer identity validation, or authorization for direct model and approval routes.
+- Model accuracy, calibrated confidence, policy completeness or clinical correctness.
+- Real-patient-data handling, HIPAA compliance, production backup recovery, physical power-loss behavior or tamper-evident storage.
+- A complete source-rights, dependency-license, vulnerability, or secret-exposure clearance.
+
+Use the [local synthetic quickstart](quickstart.md) for the supported preview. A successful local test or source-level security check is not a substitute for hosted acceptance and access-control verification.

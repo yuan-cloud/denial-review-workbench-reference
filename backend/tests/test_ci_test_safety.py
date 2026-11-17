@@ -1,0 +1,491 @@
+"""Offline CI safety policy and in-memory attacks; never import the tested modules.
+
+Run with Python and /bin/bash, or discover with backend pytest.
+These checks do not prove runtime ownership, browser behavior, or data integrity.
+Exact-text checks are a deliberate tripwire, and PINNED_SHA256 freezes the reviewed
+bytes of all four files: any edit must update this policy in the same reviewed change.
+The semantic checks are what keep the next pinned version safe, so keep them strict.
+"""
+
+import ast
+from collections import Counter
+import hashlib
+from pathlib import Path
+import re
+import subprocess
+import unittest
+
+
+WORKFLOW = ".github/workflows/ci.yml"
+INTEGRATION = "backend/tests/test_integration.py"
+CONFIG = "playwright.config.ts"
+HARNESS = "e2e/harness.spec.ts"
+FILES = (WORKFLOW, INTEGRATION, CONFIG, HARNESS)
+PAID_CLASSES = {
+    "TestCase002LivePipeline": 7,
+    "TestCase001LiveApproval": 6,
+    "TestCase003LiveEscalation": 6,
+}
+SKIP = 'pytest.mark.skip(reason="Paid/mutating coverage disabled unconditionally")'
+FLAG = 'os.environ.get("DRW_INTEGRATION_OWNED_BACKEND") != "1"'
+# SHA-256 of each file's text as read (newlines normalized to LF), which equals `sha256sum` of the checkout.
+PINNED_SHA256 = {
+    WORKFLOW: "c5aa64d2b8316eafcff690c1c3a5a834792261680764ef1410deaca85a57de97",
+    INTEGRATION: "dd6311d99b1dbeea03297880d80869be63358292910f40899efbb17ee1e2ad58",
+    CONFIG: "28a4fb6e1dbf3bfc55cfc24eab87adb789a5c0090b3076ac9cdd63c6a171cd4a",
+    HARNESS: "ca6ed72768437bb996b6628a48a514c7e169e8a6143b85e6989e89bb9cf2e31d",
+}
+
+
+def require(condition, message):
+    if not condition:
+        raise AssertionError(message)
+
+
+def tree(source):
+    return ast.parse(source)
+
+
+def same(node, source):
+    expected = tree(source).body[0]
+    if isinstance(expected, ast.Expr):
+        expected = expected.value
+    return ast.dump(node) == ast.dump(expected)
+
+
+def contains(node, source):
+    require(any(same(part, source) for part in ast.walk(node)), source)
+
+
+def compact(source):
+    # Only strip standalone comments; URL strings must remain intact.
+    source = re.sub(r"^\s*//[^\n]*$", "", source, flags=re.MULTILINE)
+    return re.sub(r"\s+", "", source)
+
+
+def fragments(source, *expected):
+    actual = compact(source)
+    for fragment in expected:
+        require(compact(fragment) in actual, "Missing policy text: " + fragment)
+
+
+def check_workflow(source):
+    prefix = (
+        "name: CI\n\non:\n  push:\n    branches: [main]\n"
+        "  pull_request:\n    branches: [main]\n\n"
+        "permissions:\n  contents: read\n\njobs:\n"
+    )
+    require(source.startswith(prefix), "Only the reviewed automatic triggers are allowed")
+    require(not re.search(r"secrets|ANTHROPIC|has_anthropic|pull_request_target|workflow_dispatch|\$\{\{", source, re.I),
+            "Automatic CI must not reference provider credentials or key switches")
+    jobs = re.findall(r"^  ([a-z][a-z-]+):$", source[len(prefix):], re.M)
+    require(jobs == ["backend-unit", "frontend-unit", "integration", "playwright", "security-grep"],
+            "Unexpected CI jobs")
+    require(source.count("DRW_INTEGRATION_OWNED_BACKEND") == 1, "Ownership flag must occur once")
+    integration = source.split("  integration:\n")[1].split("  playwright:\n")[0]
+    require('    env:\n      DRW_INTEGRATION_OWNED_BACKEND: "1"\n' in integration,
+            "Only the integration job authorizes its child")
+    require(len(re.findall(r"^\s+env:", source, re.M)) == 1, "Unexpected CI environment injection")
+    require(not re.search(r"\b(?:uvicorn|nohup|curl|wget)\b|bun run (?:dev|preview)", source),
+            "CI must not own competing servers or probe ambient services")
+    runs = re.findall(r"^      - run: (.+)$", source, re.M)
+    require(Counter(runs) == Counter([
+        "pip install -r ../requirements.txt", "pip install -r ../requirements.txt",
+        "python -m pytest tests/ -v --ignore=tests/test_integration.py",
+        "bun install", "bun install", "bun run test", "bun run typecheck", "bun run build",
+        "python -m pytest tests/test_integration.py -v -ra",
+        "pip install -r requirements.txt", "cd frontend && bun install",
+        "bun x playwright install --with-deps chromium", "bun x playwright test --reporter=list",
+    ]), "CI commands must retain the reviewed gates")
+    require("19 paid/mutating tests skipped" in source and "no paid coverage" in source,
+            "Job names must disclose omitted coverage")
+    require("      - name: Check for " in source and 'exit 1' in source,
+            "Security gate must remain present")
+    require(source.count("permissions:") == 1, "Workflow permissions are set once, read-only")
+    require(len(re.findall(r"^\s+(?:- )?run: .+$", source, re.M)) == 14, "Every step command must be reviewed")
+    require(set(re.findall(r"uses: (\S+)", source)) <= {
+        "actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd",
+        "actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405",
+        "oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6",
+        "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+    }, "Only reviewed, SHA-pinned actions are allowed")
+
+
+def check_integration(source):
+    module = tree(source)
+    imports = []
+    assignments = []
+    functions = {}
+    classes = {}
+    for node in module.body:
+        if isinstance(node, ast.Import):
+            require(all(alias.asname is None for alias in node.names), "Import aliases are not reviewed")
+            imports.extend(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            require(node.module == "pathlib" and len(node.names) == 1
+                    and node.names[0].name == "Path" and node.names[0].asname is None,
+                    "Unexpected from-import")
+        elif isinstance(node, ast.Assign):
+            assignments.append(node)
+        elif isinstance(node, ast.FunctionDef):
+            require(node.name not in functions, "Duplicate function")
+            functions[node.name] = node
+        elif isinstance(node, ast.ClassDef):
+            require(node.name not in classes, "Duplicate class")
+            classes[node.name] = node
+        else:
+            require(isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)
+                    and isinstance(node.value.value, str), "Executable collection-time statement")
+    require(imports == ["json", "os", "socket", "subprocess", "sys", "time", "httpx", "pytest"],
+            "Unexpected integration import")
+    expected_assignments = [
+        'pytestmark = pytest.mark.skipif(' + FLAG + ', reason="Integration requires explicit ownership: DRW_INTEGRATION_OWNED_BACKEND=1")',
+        "BASE = None", "TIMEOUT = 90.0",
+    ]
+    require(len(assignments) == len(expected_assignments), "Unexpected module assignment")
+    for node, expected in zip(assignments, expected_assignments):
+        require(same(node, expected), "Unsafe collection-time assignment")
+    require(set(functions) == {"owned_backend", "_load_expected"}, "Unexpected integration helper")
+    require(set(classes) == {"TestIntegrationHarness", *PAID_CLASSES}, "Unexpected integration class")
+    for name, cls in classes.items():
+        require(not cls.bases and not cls.keywords, "Executable class definition")
+        if name in PAID_CLASSES:
+            require(len(cls.decorator_list) == 1 and same(cls.decorator_list[0], SKIP),
+                    "Paid classes must be skipped without a condition")
+            require(sum(isinstance(n, ast.FunctionDef) and n.name.startswith("test_")
+                        for n in cls.body) == PAID_CLASSES[name], "Preserve all 19 paid cases")
+        else:
+            require(not cls.decorator_list, "Unexpected harness decorator")
+        for statement in cls.body:
+            require(isinstance(statement, ast.FunctionDef) or
+                    (isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Constant)
+                     and isinstance(statement.value.value, str)), "Executable class body")
+    for node in ast.walk(module):
+        if isinstance(node, ast.FunctionDef):
+            require(not node.args.defaults and not any(node.args.kw_defaults), "Executable default argument")
+            # Annotations on every parameter kind are evaluated when the def runs (Python 3.13).
+            parameters = [*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs,
+                          *(extra for extra in (node.args.vararg, node.args.kwarg) if extra)]
+            annotations = [a.annotation for a in parameters if a.annotation] + ([node.returns] if node.returns else [])
+            require(all(isinstance(a, ast.Name) and a.id in {"str", "dict"} for a in annotations),
+                    "Executable annotation")
+            for decorator in node.decorator_list:
+                require(any(same(decorator, 'pytest.fixture(scope="' + scope + '")')
+                            for scope in ("module", "class")), "Executable function decorator")
+    owned = functions["owned_backend"]
+    require(len(owned.decorator_list) == 1 and same(owned.decorator_list[0], 'pytest.fixture(scope="module")'),
+            "Owned backend must be a lazy module fixture")
+    require(same(owned.body[0], 'if ' + FLAG + ':\n    pytest.skip("Owned backend is disabled")'),
+            "Ownership must be checked before any socket or child creation")
+    for fragment in (
+        'backend_dir = Path(__file__).resolve().parents[1]',
+        'child_env = {"PATH": os.defpath, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONNOUSERSITE": "1", "ANTHROPIC_API_KEY": "", "FRONTEND_URL": "http://127.0.0.1"}',
+        'listener.bind(("127.0.0.1", 0))', 'listener.listen(128)',
+        'base_url = f"http://127.0.0.1:{listener.getsockname()[1]}"',
+        'subprocess.Popen([sys.executable, "-B", "-m", "uvicorn", "app.main:app", "--fd", str(listener.fileno()), "--lifespan", "on", "--log-level", "warning"], cwd=backend_dir, env=child_env, pass_fds=(listener.fileno(),), stdin=subprocess.DEVNULL)',
+        'httpx.Client(base_url=base_url, timeout=1.0, trust_env=False, follow_redirects=False)',
+        'deadline = time.monotonic() + 15.0', 'process.terminate()',
+        'process.wait(timeout=5.0)', 'process.kill()',
+    ):
+        contains(owned, fragment)
+    allowed_calls = {
+        "os.environ.get", "pytest.skip", "Path", "Path(__file__).resolve",
+        "socket.socket", "listener.bind", "listener.listen", "listener.getsockname",
+        "subprocess.Popen", "str", "listener.fileno", "httpx.Client", "time.monotonic",
+        "process.poll", "pytest.fail", "client.get", "time.sleep",
+        "process.terminate", "process.wait", "process.kill",
+    }
+    # Decorators are matched exactly above; only the fixture body is call-checked here.
+    owned_calls = Counter(ast.unparse(n.func) for statement in owned.body
+                          for n in ast.walk(statement) if isinstance(n, ast.Call))
+    require(set(owned_calls) <= allowed_calls, "Unreviewed call in owned fixture")
+    require(all(owned_calls[name] == 1 for name in ("socket.socket", "listener.bind", "subprocess.Popen", "httpx.Client")),
+            "Exactly one owned socket, child and client")
+    require(any(isinstance(n, ast.Try) and n.finalbody for n in ast.walk(owned)), "Cleanup must be unconditional")
+    harness = classes["TestIntegrationHarness"]
+    tests = [n for n in harness.body if isinstance(n, ast.FunctionDef)]
+    require([n.name for n in tests] == ["test_health", "test_cases_list"], "Only two GET tests may run")
+    require(all([a.arg for a in n.args.args] == ["self", "owned_backend"] for n in tests),
+            "GET tests must request the owned fixture")
+    requests = [n for scope in (owned, harness) for n in ast.walk(scope)
+                if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+                and isinstance(n.func.value, ast.Name) and n.func.value.id in {"client", "owned_backend"}]
+    require([ast.unparse(n) for n in requests] == ["client.get('/health')", "owned_backend.get('/health')", "owned_backend.get('/cases')"],
+            "Only the two local GET paths are permitted")
+    require({ast.unparse(n.func) for n in ast.walk(harness) if isinstance(n, ast.Call)} <= {"owned_backend.get", "r.json"},
+            "Running GET tests may only use the owned client")
+
+
+def check_browser(config, harness):
+    fragments(config,
+        'testDir: "./e2e",', 'testMatch: ["**/e2e/harness.spec.ts"],',
+        'serviceWorkers: "block",', 'metadata: { backendOrigin },', 'baseURL: frontendOrigin,',
+        'const frontendOrigin = `http://127.0.0.1:${frontendPort}`;',
+        'const backendOrigin = `http://127.0.0.1:${backendPort}`;',
+        'const serverEnv = { VITE_PORT: String(frontendPort), VITE_API_BASE: backendOrigin, FRONTEND_URL: frontendOrigin, ANTHROPIC_API_KEY: "", };',
+        '''const cleanEnv = 'env -i PATH="$PATH" VITE_PORT="$VITE_PORT" VITE_API_BASE="$VITE_API_BASE" FRONTEND_URL="$FRONTEND_URL" ANTHROPIC_API_KEY="" PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1';''',
+        'command: `cd backend && ${cleanEnv} python3 -B -m uvicorn app.main:app --host 127.0.0.1 --port ${backendPort}`,',
+        'command: `cd frontend && ${cleanEnv} bun run build && ${cleanEnv} bun run preview --host 127.0.0.1 --port ${frontendPort} --strictPort`,',
+        'url: `${backendOrigin}/health`,', 'url: frontendOrigin,',
+    )
+    for key, count in (("testMatch", 1), ("serviceWorkers", 1), ("webServer", 1), ("command", 2), ("url", 2)):
+        require(len(re.findall(r"\b" + key + r"\s*:", config)) == count, "Duplicate/missing config property: " + key)
+    require(re.findall(r"reuseExistingServer\s*:\s*(\w+)", config) == ["false", "false"], "Servers must be exclusively owned")
+    require(not re.search(r"\bport\s*:|\.\.\.process\.env", config), "No deprecated readiness or ambient environment copy")
+    require(compact(config).count("env:serverEnv,") == 2, "Both children need the same environment")
+    fragments(harness,
+        'const allowedOrigins = new Set([frontendOrigin, backendOrigin]);',
+        'expect(url.protocol).toBe("http:");', 'expect(url.hostname).toBe("127.0.0.1");',
+        '''await context.route("**/*", async (route) => {
+          const request = route.request();
+          const allowedMethod = ["GET", "HEAD"].includes(request.method());
+          const allowedOrigin = allowedOrigins.has(new URL(request.url()).origin);
+          const url = new URL(request.url());
+          const allowedBackend = url.origin !== backendOrigin || (
+            request.method() === "GET" &&
+            ["/cases", "/demo-fallback/case-002"].includes(url.pathname) &&
+            url.search === ""
+          );
+          if (!allowedMethod || !allowedOrigin || !allowedBackend) {
+            violations.push(`${request.method()} ${request.url()}`);
+            await route.abort("blockedbyclient");
+            return;
+          }
+          await route.continue();
+        });''',
+        'await context.routeWebSocket("**/*", (socket) => { violations.push(`WebSocket ${socket.url()}`); socket.close(); });',
+        'response.url() === `${backendOrigin}/cases` && response.request().method() === "GET"',
+        'expect(response.status()).toBe(200);',
+        'for (const caseId of ["case-001", "case-002", "case-003"]) { await expect(page.getByRole("cell", { name: caseId, exact: true })).toBeVisible(); }',
+        'await expect(page.getByText("Case queue unavailable", { exact: true })).toHaveCount(0);',
+        'await expect(page.getByRole("button", { name: "Run Review" })).toHaveCount(0);',
+        '''const sampleResponse = page.waitForResponse((response) =>
+          response.url() === `${backendOrigin}/demo-fallback/case-002` &&
+          response.request().method() === "GET"
+        );''',
+        'expect((await sampleResponse).status()).toBe(200);',
+        'finally { await context.close(); expect(violations, "Blocked browser requests violate the smoke policy").toEqual([]); }',
+    )
+    require(harness.index("await context.route(") < harness.index("await page.goto("), "Guard must precede navigation")
+    require(not re.search(r"page\.route\(|\.evaluate\(|connectToServer\(|\$\$?eval\(|evaluateHandle\(|addInitScript\(|exposeFunction\(|exposeBinding\(", harness), "Unreviewed browser action")
+    require(re.findall(r"^import .*$", harness, re.M) == ['import { test, expect } from "@playwright/test";']
+            and len(re.findall(r"^test\(", harness, re.M)) == 1, "One reviewed browser test only")
+    fragments(harness, "async ({ page, context }, testInfo) => {")
+    require(not re.search(r"\bfetch\s*\(|\.request\s*\.|\brequest\.(?:get|head|post|put|patch|delete|fetch)\s*\(|"
+                          r"\btest\.(?:beforeAll|beforeEach|afterAll|afterEach|describe|extend|use)\b|\brequire\s*\(|\bimport\s*\(",
+                          harness), "Requests outside the guarded browser context are not allowed")
+    require(not re.search(r"\bglobal(?:Setup|Teardown)\b", config), "No unreviewed global setup")
+    # The only "/*" allowed in the spec is inside its two "**/*" route globs.
+    require("/*" not in config and harness.count("/*") == harness.count('"**/*"'), "Block comments are not allowed")
+    # Fragment checks ignore layout, so also require each critical line to exist as live code.
+    for text, live_code_pattern in (
+        (config, r'^\s*testMatch: \["\*\*/e2e/harness\.spec\.ts"\],$'),
+        (config, r'^\s*serviceWorkers: "block",$'),
+        (harness, r'^\s*await context\.route\("\*\*/\*", async \(route\) => \{$'),
+        (harness, r'^\s*await route\.abort\("blockedbyclient"\);$'),
+        (harness, r'^\s*await page\.goto\("/"\);$'),
+    ):
+        require(len(re.findall(live_code_pattern, text, re.M)) == 1, "Policy line must be live code: " + live_code_pattern)
+    for token in ("context.route(", "route.abort(", "route.continue(", "page.goto(", "context.routeWebSocket("):
+        require(harness.count(token) == 1, "Browser guard token must occur once: " + token)
+    # Remove the guard's own reviewed uses; any other request or fetch reference bypasses context.route.
+    unguarded_text = harness
+    for reviewed_use in ("const request = route.request();", "response.request()", "request.method()", "request.url()"):
+        unguarded_text = unguarded_text.replace(reviewed_use, "")
+    require(not re.search(r"\brequest\b|\bfetch\b|APIRequest|\bnew\s+WebSocket\b", unguarded_text),
+            "Requests outside the guarded browser context are not allowed")
+    require(not re.search(r"\b(?:test|testInfo)\s*\.\s*(?:skip|fixme|fail|slow|only)\b", harness),
+            "The browser smoke must not be skipped or weakened")
+
+
+def validate(sources):
+    require(set(sources) == set(FILES), "Validate the four named production test/config sources only")
+    check_workflow(sources[WORKFLOW])
+    check_integration(sources[INTEGRATION])
+    check_browser(sources[CONFIG], sources[HARNESS])
+    for relative in FILES:
+        digest = hashlib.sha256(sources[relative].encode("utf-8")).hexdigest()
+        require(digest == PINNED_SHA256[relative],
+                relative + " changed (sha256 " + digest + "); review it, then update PINNED_SHA256 in the same change")
+
+
+class TestCITestSafety(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        root = Path(__file__).resolve().parents[2]
+        cls.sources = {}
+        for relative in FILES:
+            path = root / relative
+            current = path
+            while current != root:
+                require(not current.is_symlink(), "Source symlink: " + relative)
+                current = current.parent
+            require(path.is_file(), "Source must be a regular file: " + relative)
+            cls.sources[relative] = path.read_text(encoding="utf-8")
+
+    def test_checked_in_policy(self):
+        validate(self.sources)
+
+    def test_security_grep_exit_statuses(self):
+        validate(self.sources)
+        # Assemble the match label so this scanned test source does not trigger the grep.
+        label = "P" + "HI"
+        marker = f"      - name: Check for {label} patterns\n        run: |\n"
+        workflow = self.sources[WORKFLOW]
+        self.assertEqual(workflow.count(marker), 1)
+        lines = workflow.split(marker, 1)[1].splitlines()
+        self.assertTrue(lines and all(line.startswith("          ") for line in lines))
+        script = "\n".join(line[10:] for line in lines) + "\n"
+        # Exercise the actual workflow shell body without scanning files or loading shell profiles.
+        cases = (
+            (0, 1, f"::error::{label} patterns detected in source files\n"),
+            (1, 0, "No configured sensitive-term matches reported.\n"),
+            (2, 1, "::error::Sensitive-term grep failed (exit 2); scan incomplete.\n"),
+            (127, 1, "::error::Sensitive-term grep failed (exit 127); scan incomplete.\n"),
+        )
+        for grep_exit, expected_exit, expected_stdout in cases:
+            with self.subTest(grep_exit=grep_exit):
+                result = subprocess.run(
+                    ["/bin/bash", "--noprofile", "--norc", "-e", "-o", "pipefail", "-c",
+                     f"grep() {{ return {grep_exit}; }}\n" + script],
+                    cwd=Path(__file__).resolve().parents[2],
+                    env={"PATH": "/usr/bin:/bin"}, stdin=subprocess.DEVNULL,
+                    capture_output=True, text=True, timeout=5,
+                )
+                self.assertEqual(result.returncode, expected_exit)
+                self.assertEqual(result.stdout, expected_stdout)
+                self.assertEqual(result.stderr, "")
+
+    def test_adversarial_mutations(self):
+        attacks = [
+            ("automatic secret injection", WORKFLOW, "    needs: [backend-unit]", "    needs: [backend-unit]\n    key: ${{ secrets.ANTHROPIC_API_KEY }}"),
+            ("unprotected trigger", WORKFLOW, "  pull_request:", "  pull_request_target:"),
+            ("duplicate server ownership", WORKFLOW, "      - run: bun install", "      - run: uvicorn app.main:app --port 8000\n      - run: bun install"),
+            ("collection-time network", INTEGRATION, "BASE = None", 'BASE = httpx.get("http://127.0.0.1:8000/health")'),
+            ("arbitrary target fallback", INTEGRATION, 'base_url = f"http://127.0.0.1:{listener.getsockname()[1]}"', 'base_url = os.environ.get("BACKEND_URL", "http://localhost:8000")'),
+            ("key-activated paid tests", INTEGRATION, "@" + SKIP, '@pytest.mark.skipif(not os.environ.get("ANTHROPIC_API_KEY"), reason="key required")'),
+            ("missing unconditional skip", INTEGRATION, "@" + SKIP + "\n", ""),
+            ("fixed integration port", INTEGRATION, 'listener.bind(("127.0.0.1", 0))', 'listener.bind(("127.0.0.1", 8000))'),
+            ("inherited provider key", INTEGRATION, '"ANTHROPIC_API_KEY": ""', '"ANTHROPIC_API_KEY": os.environ.get("ANTHROPIC_API_KEY")'),
+            ("redirect to foreign target", INTEGRATION, "follow_redirects=False", "follow_redirects=True"),
+            ("mutating browser selection", CONFIG, '["**/e2e/harness.spec.ts"]', '["**/e2e/*.spec.ts"]'),
+            ("server reuse", CONFIG, "reuseExistingServer: false", "reuseExistingServer: true"),
+            ("missing service worker block", CONFIG, '    serviceWorkers: "block",\n', ""),
+            ("unsanitized child", CONFIG, "env -i PATH=", "env PATH="),
+            ("post-transmission assertions only", HARNESS, 'await context.route("**/*", async (route) => {', 'context.on("request", async (route) => {'),
+            ("page-only interception", HARNESS, "await context.route(", "await page.route("),
+            ("transmit forbidden request", HARNESS, 'await route.abort("blockedbyclient");', "await route.continue();"),
+            ("allow mutating method", HARNESS, '["GET", "HEAD"]', '["GET", "HEAD", "POST"]'),
+        ]
+        attacks += [
+            ("ambient POST from a running test", INTEGRATION, '        r = owned_backend.get("/cases")\n',
+             '        r = owned_backend.get("/cases")\n        httpx.post("http://127.0.0.1:8000/runs", json={})\n'),
+            ("second child inherits environment", INTEGRATION, "            stdin=subprocess.DEVNULL,\n        )\n",
+             "            stdin=subprocess.DEVNULL,\n        )\n        shadow = subprocess.Popen([sys.executable], env=os.environ)\n"),
+            ("API request bypasses browser guard", HARNESS, "  } finally {", "    await context.request.post(`${backendOrigin}/runs`);\n  } finally {"),
+            ("Node fetch bypasses browser guard", HARNESS, "  } finally {", '    await fetch(`${backendOrigin}/runs`, { method: "POST" });\n  } finally {'),
+            ("policy text hidden in block comment", CONFIG, '    serviceWorkers: "block",', '    /* serviceWorkers: "block", */'),
+            ("unreviewed named step", WORKFLOW, "      - run: python -m pytest tests/test_integration.py -v -ra",
+             "      - name: Extra\n        run: python -m http.server 8000 &\n      - run: python -m pytest tests/test_integration.py -v -ra"),
+            ("job-level write permissions", WORKFLOW, "    needs: [backend-unit, frontend-unit]", "    needs: [backend-unit, frontend-unit]\n    permissions: write-all"),
+            ("unpinned third-party action", WORKFLOW, "      - run: bun x playwright test --reporter=list",
+             "      - uses: example/action@v1\n      - run: bun x playwright test --reporter=list"),
+            ("aliased API request client", HARNESS, "  } finally {",
+             "    const api = context.request;\n    await api.post(`${backendOrigin}/runs`);\n  } finally {"),
+            ("skipped browser smoke", HARNESS, "async ({ page, context }, testInfo) => {",
+             'async ({ page, context }, testInfo) => {\n  test.skip(true, "disable smoke");'),
+            ("keyword-only annotation network", INTEGRATION, "    def test_confidence_high(self, run_result):",
+             '    def test_confidence_high(self, run_result, *, trap: httpx.get("http://127.0.0.1:8000/health")):'),
+            ("early return in browser smoke", HARNESS, "  try {\n", "  try {\n    return;\n"),
+            ("early return in GET test", INTEGRATION, '        r = owned_backend.get("/health")\n',
+             '        return\n        r = owned_backend.get("/health")\n'),
+            ("CI gate allowed to fail", WORKFLOW, "    name: Backend pytest (unit + routes)\n",
+             "    name: Backend pytest (unit + routes)\n    continue-on-error: true\n"),
+            ("no-op shell for a gate", WORKFLOW, "      - run: python -m pytest tests/test_integration.py -v -ra\n",
+             '      - run: python -m pytest tests/test_integration.py -v -ra\n        shell: "true {0}"\n'),
+        ]
+        attacks += [
+            ("browser $eval", HARNESS, "  } finally {", '    await page.$eval("body", () => 0);\n  } finally {'),
+            ("browser $$eval", HARNESS, "  } finally {", '    await page.$$eval("body", () => 0);\n  } finally {'),
+            ("browser evaluateHandle", HARNESS, "  } finally {", '    await page.evaluateHandle(() => 0);\n  } finally {'),
+            ("browser addInitScript", HARNESS, "  } finally {", '    await page.addInitScript(() => 0);\n  } finally {'),
+            ("browser exposeFunction", HARNESS, "  } finally {", '    await page.exposeFunction("extra", () => 0);\n  } finally {'),
+            ("browser exposeBinding", HARNESS, "  } finally {", '    await page.exposeBinding("extra", () => 0);\n  } finally {'),
+            ("missing backend allowlist", HARNESS, " || !allowedBackend", ""),
+            ("runs path in backend allowlist", HARNESS,
+             '["/cases", "/demo-fallback/case-002"]', '["/cases", "/demo-fallback/case-002", "/runs"]'),
+            ("missing Run Review prohibition", HARNESS,
+             '      await expect(page.getByRole("button", { name: "Run Review" })).toHaveCount(0);\n', ""),
+            ("missing sample response waiter", HARNESS,
+             '''      const sampleResponse = page.waitForResponse((response) =>
+        response.url() === `${backendOrigin}/demo-fallback/case-002` &&
+        response.request().method() === "GET"
+      );''', ""),
+            ("changed sample GET predicate", HARNESS,
+             'response.url() === `${backendOrigin}/demo-fallback/case-002` &&\n        response.request().method() === "GET"',
+             'response.url() === `${backendOrigin}/demo-fallback/case-002` &&\n        response.request().method() === "HEAD"'),
+            ("weakened sample success assertion", HARNESS,
+             'expect((await sampleResponse).status()).toBe(200);',
+             'expect((await sampleResponse).status()).toBeLessThan(500);'),
+        ]
+        expected_reasons = {
+            "automatic secret injection": "Automatic CI must not reference provider credentials",
+            "unprotected trigger": "Only the reviewed automatic triggers are allowed",
+            "duplicate server ownership": "CI must not own competing servers",
+            "collection-time network": "Unsafe collection-time assignment",
+            "arbitrary target fallback": "listener.getsockname()[1]",
+            "key-activated paid tests": "Paid classes must be skipped without a condition",
+            "missing unconditional skip": "Paid classes must be skipped without a condition",
+            "fixed integration port": 'listener.bind(("127.0.0.1", 0))',
+            "inherited provider key": '"ANTHROPIC_API_KEY": ""',
+            "redirect to foreign target": "follow_redirects=False",
+            "mutating browser selection": 'testMatch: ["**/e2e/harness.spec.ts"]',
+            "server reuse": "Servers must be exclusively owned",
+            "missing service worker block": 'serviceWorkers: "block"',
+            "unsanitized child": "const cleanEnv",
+            "post-transmission assertions only": 'await context.route("**/*"',
+            "page-only interception": 'await context.route("**/*"',
+            "transmit forbidden request": 'await context.route("**/*"',
+            "allow mutating method": 'await context.route("**/*"',
+            "ambient POST from a running test": "Running GET tests may only use the owned client",
+            "second child inherits environment": "Exactly one owned socket, child and client",
+            "API request bypasses browser guard": "Requests outside the guarded browser context",
+            "Node fetch bypasses browser guard": "Requests outside the guarded browser context",
+            "policy text hidden in block comment": "Block comments are not allowed",
+            "unreviewed named step": "Every step command must be reviewed",
+            "job-level write permissions": "Workflow permissions are set once",
+            "unpinned third-party action": "Only reviewed, SHA-pinned actions are allowed",
+            "aliased API request client": "Requests outside the guarded browser context",
+            "skipped browser smoke": "The browser smoke must not be skipped or weakened",
+            "keyword-only annotation network": "Executable annotation",
+            "early return in browser smoke": "e2e/harness.spec.ts changed",
+            "early return in GET test": "backend/tests/test_integration.py changed",
+            "CI gate allowed to fail": ".github/workflows/ci.yml changed",
+            "no-op shell for a gate": ".github/workflows/ci.yml changed",
+            "browser $eval": "Unreviewed browser action",
+            "browser $$eval": "Unreviewed browser action",
+            "browser evaluateHandle": "Unreviewed browser action",
+            "browser addInitScript": "Unreviewed browser action",
+            "browser exposeFunction": "Unreviewed browser action",
+            "browser exposeBinding": "Unreviewed browser action",
+            "missing backend allowlist": 'Missing policy text: await context.route("**/*"',
+            "runs path in backend allowlist": 'Missing policy text: await context.route("**/*"',
+            "missing Run Review prohibition": 'Missing policy text: await expect(page.getByRole("button", { name: "Run Review" }))',
+            "missing sample response waiter": "Missing policy text: const sampleResponse = page.waitForResponse",
+            "changed sample GET predicate": "Missing policy text: const sampleResponse = page.waitForResponse",
+            "weakened sample success assertion": "Missing policy text: expect((await sampleResponse).status()).toBe(200);",
+        }
+        validate(self.sources)  # A broken baseline fails here instead of making every attack pass.
+        for name, relative, old, new in attacks:
+            with self.subTest(attack=name):
+                require(old in self.sources[relative], "Stale mutation fixture: " + name)
+                mutated = dict(self.sources)
+                mutated[relative] = mutated[relative].replace(old, new, 1)
+                with self.assertRaises(AssertionError, msg=name) as rejection:
+                    validate(mutated)
+                self.assertIn(expected_reasons[name], str(rejection.exception), "Rejected for an unintended reason: " + name)
+                print("POLICY_MUTATION=PASS " + name)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
