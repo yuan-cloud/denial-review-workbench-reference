@@ -2,9 +2,13 @@
 
 This page records which checks were actually executed, which parts of the product they cover, and what remains unverified. All test fixtures discussed here are fictional. None of the automated checks invoked a paid model provider.
 
+## GitHub CI for this repository
+
+On November 17, 2026, GitHub Actions ran the checked-in workflow (`.github/workflows/ci.yml`) in this repository on its first commit, `97a5c3f41648e5ed9bfca17e176e25f243921bb8`, after a push to `main`: [run 44128792850](https://github.com/yuan-cloud/denial-review-workbench-reference/actions/runs/44128792850). All five jobs completed with a conclusion of success: Backend pytest (unit + routes), Frontend vitest, Owned backend GET checks, Provider-free Playwright case-list smoke, and Sensitive-term grep. This records the job conclusions only. The counts and coverage in the next section come from the earlier run on a predecessor snapshot. The workflow does not run the guarded public build or any hosted-site check, and the sensitive-term grep covers only its configured patterns and folders.
+
 ## Earlier GitHub CI on a predecessor snapshot
 
-On November 11, 2026, before this repository existed, GitHub Actions ran the checked-in workflow in a separate, non-public repository on a predecessor snapshot of this source containing 101 tracked files, and all five jobs passed. That run did not execute in this repository and cannot be linked here. The first commit of this repository differs from that snapshot only in seven Markdown files (`README.md`, `AGENTS.md` and five files under `docs/`), none of which a CI job reads. This page records no CI result for this repository; its own runs are listed on its Actions tab.
+On November 11, 2026, before this repository existed, GitHub Actions ran the checked-in workflow in a separate, non-public repository on a predecessor snapshot of this source containing 101 tracked files, and all five jobs passed. That run did not execute in this repository and cannot be linked here. The first commit of this repository differs from that snapshot only in seven Markdown files (`README.md`, `AGENTS.md` and five files under `docs/`), none of which a CI job reads. The counts in the table below come from that earlier run, not from this repository's run recorded above.
 
 | CI job | Result | What it covers |
 | --- | --- | --- |
@@ -14,7 +18,7 @@ On November 11, 2026, before this repository existed, GitHub Actions ran the che
 | Provider-free Playwright case-list smoke | PASS: 1 test, Chromium | A built frontend and an owned loopback backend at 1280 and 390 CSS pixels: the case queue, **Explore sample** for case-002, keyboard activation of a citation with exact-quote highlighting, and no Run Review, Approve or Replay control. Not the hosted site |
 | Sensitive-term grep | PASS: no matches | Only the patterns defined in CI; not a comprehensive secret or privacy audit |
 
-That run confirms that those checks executed on the predecessor snapshot. It is not a CI result for this repository, and it does not prove that the website is running that frontend, that all third-party distribution rights are cleared, or that an authenticated production workflow exists.
+That earlier run confirms that those checks executed on the predecessor snapshot. It is not this repository's CI result, which is recorded above. Neither run proves that the website is running that frontend, that all third-party distribution rights are cleared, or that an authenticated production workflow exists.
 
 ## Frontend build and local browser evidence
 
@@ -66,7 +70,7 @@ On the same machine and date, again without installing anything, a copy of this 
 ## Not established by these checks
 
 - A signed-out desktop and mobile browser acceptance test of this frontend **on the hosted URL**.
-- Any GitHub CI result for this repository. The November 11 run above executed elsewhere, on a predecessor snapshot; this repository's own runs are on its Actions tab.
+- Per-job test counts or coverage from this repository's own CI run beyond the job conclusions recorded above. The November 11 counts come from a run on a predecessor snapshot elsewhere.
 - The quickstart exactly as documented. The November 13 check substituted backend port 18000 and reused installed dependencies; a fresh installation, the port-8000 commands and platforms other than that Linux machine were not tested. The CI workflow installs its own dependencies and starts the backend and a built frontend through its own harness, not through the quickstart commands.
 - The current routing, TLS or access control of any running server. The November 10 inspection above is a dated observation, and the Caddy fixture tests run offline.
 - Any release, deployment or rollback of the hosted site. This repository contains no deployment, release or rollback tooling; `build:public` is a guarded build command and the Caddy files are test fixtures.
