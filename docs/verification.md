@@ -8,7 +8,9 @@ On December 2, 2026, a local Chromium run exercised all three cases at 1280 × 9
 
 The README desktop image is a full-page capture from the 1280 × 900 viewport. The mobile escalation image shows the first 390 × 844 viewport. Both came from the local compiled frontend and an owned loopback backend with fictional data. Neither image records a hosted release.
 
-[CI runs for this repository](https://github.com/yuan-cloud/denial-review-workbench-reference/actions/workflows/ci.yml) identify the revision each run tested. The earlier results below describe the one-preview version.
+All five jobs passed on [PR #1](https://github.com/yuan-cloud/denial-review-workbench-reference/actions/runs/47480567032) and on [merged `main` at `fbf2de7`](https://github.com/yuan-cloud/denial-review-workbench-reference/actions/runs/47482383784). Both tested the same source tree. On each run, 230 backend tests, 88 subtests and 314 frontend tests passed. Two owned-backend GET tests passed and 19 paid or mutating tests were skipped. The Chromium smoke covered desktop and mobile, with 85 contrast measurements and 16 screenshots.
+
+CI used loopback services and the ordinary frontend build. The guarded public build passed separately on the same tree during local verification. The November results below describe the earlier one-preview version.
 
 ## First GitHub CI run for this repository
 
