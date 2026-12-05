@@ -34,6 +34,14 @@ The pipeline canonicalizes a few missing-document phrases and filters items usin
 
 The provider adapter currently selects `claude-sonnet-4-6`. Schema validation and normalized action labels constrain output structure, not truth. Pipeline tests use substituted responses; those tests do not measure model quality.
 
+## Synthetic evidence-request experiment
+
+On December 5, 2026, an experiment separate from the workbench asked which evidence a reviewer should request from 12 fictional packets. A deterministic checklist read each packet for a signed order and checked the progress note against the policy's age rule. The model (`gpt-6.2-sol`) received the same packets. The inputs, answer key and scoring rules were frozen before the run. A pass required the correct action and route, the exact set of documents to request, and full quotations from the supporting records and policy with their source IDs.
+
+The checklist and the model each scored 12/12, with zero missed or unnecessary requests and zero unsupported citations. In one packet, a signed order and a progress note were present, but the policy left the allowable note age unspecified. Both methods asked for policy clarification and requested no additional documents. The model showed no accuracy gain on these 12 packets.
+
+Each of the 12 distinct API requests produced one response. The meters recorded 6,269 input tokens and 2,006 output tokens. At the run's token rates, the total was $0.032598, exactly matching the provider's cost export for that project and day.
+
 ## Model output and human authority
 
 A successful non-escalated run ends at `approval_requested`. The model can propose `approve_or_proceed` as an action label, but that label is not a human approval. The local reviewer may edit the draft before approving. Escalated runs have no recommendation and cannot be approved through the approval path.
@@ -66,4 +74,4 @@ The preview neither starts a model run nor approves or replays persisted history
 
 ## What the evidence establishes
 
-The [verification report](verification.md) records checks of workflow behavior, failure handling and the synthetic preview. [Production boundaries](production-readiness.md) covers access control, model evaluation and operational requirements.
+The [verification report](verification.md) records checks of workflow behavior and failure handling. For the three-case preview, see the [December 2 local browser checks and December 5 CI runs](verification.md#three-case-preview). [Production boundaries](production-readiness.md) covers access control, model evaluation and operational requirements.

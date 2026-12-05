@@ -4,6 +4,8 @@ Trace a proposed response to an insurance denial back to the words in the case f
 
 [Run the examples locally](docs/quickstart.md) · [Engineering case study](docs/CASE_STUDY.md) · [Architecture](docs/architecture.md) · [Verification](docs/verification.md)
 
+The last verified hosted version offers a saved preview for case 002 only. Run this version locally to try all three Evidence Challenges.
+
 ![Case 002 shows the claim that the notes meet a 30-day window, the original sentence saying “outside,” and feedback explaining the contradiction.](docs/screenshots/public-case-002-source-evidence-desktop.png)
 
 *Local Chromium capture, December 2, 2026. The three-case frontend ran against an isolated backend using the checked-in fictional data.*
