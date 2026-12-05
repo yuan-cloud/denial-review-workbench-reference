@@ -28,12 +28,16 @@ PAID_CLASSES = {
 }
 SKIP = 'pytest.mark.skip(reason="Paid/mutating coverage disabled unconditionally")'
 FLAG = 'os.environ.get("DRW_INTEGRATION_OWNED_BACKEND") != "1"'
+RELOAD_ACTIONS = '''await open.click();
+      await choice.click();
+      if (caseId === "case-002") await authenticity.click();
+      await region.getByRole("button", { name: "Inspect authentic source", exact: true }).click();'''
 # SHA-256 of each file's text as read (newlines normalized to LF), which equals `sha256sum` of the checkout.
 PINNED_SHA256 = {
     WORKFLOW: "c5aa64d2b8316eafcff690c1c3a5a834792261680764ef1410deaca85a57de97",
     INTEGRATION: "dd6311d99b1dbeea03297880d80869be63358292910f40899efbb17ee1e2ad58",
     CONFIG: "28a4fb6e1dbf3bfc55cfc24eab87adb789a5c0090b3076ac9cdd63c6a171cd4a",
-    HARNESS: "ca6ed72768437bb996b6628a48a514c7e169e8a6143b85e6989e89bb9cf2e31d",
+    HARNESS: "4ab0d96b28c9f1ce8b32cdf47c6f98d9e99b5b0e5779a8a4adee253a0ce40e3b",
 }
 
 
@@ -238,6 +242,7 @@ def check_browser(config, harness):
         'expect(url.protocol).toBe("http:");', 'expect(url.hostname).toBe("127.0.0.1");',
         '''await context.route("**/*", async (route) => {
           const request = route.request();
+          browserRequests++;
           const allowedMethod = ["GET", "HEAD"].includes(request.method());
           const allowedOrigin = allowedOrigins.has(new URL(request.url()).origin);
           const url = new URL(request.url());
@@ -246,11 +251,12 @@ def check_browser(config, harness):
             ["/cases", "/demo-fallback/case-002"].includes(url.pathname) &&
             url.search === ""
           );
-          if (!allowedMethod || !allowedOrigin || !allowedBackend) {
+          if (!allowedMethod || !allowedOrigin || !allowedBackend || url.pathname.toLowerCase().startsWith("/runs")) {
             violations.push(`${request.method()} ${request.url()}`);
             await route.abort("blockedbyclient");
             return;
           }
+          if (url.origin === backendOrigin) backendReads++;
           await route.continue();
         });''',
         'await context.routeWebSocket("**/*", (socket) => { violations.push(`WebSocket ${socket.url()}`); socket.close(); });',
@@ -264,7 +270,67 @@ def check_browser(config, harness):
           response.request().method() === "GET"
         );''',
         'expect((await sampleResponse).status()).toBe(200);',
+        'const readsAtQueue = backendReads;', 'expect(backendReads).toBe(readsAtQueue);',
+        'await expect(page.getByRole("button", { name: /^Explore sample for case-/ })).toHaveCount(3);',
+        'await expect(page.getByRole("button", { name: "Return to citation" })).toBeFocused();',
         'finally { await context.close(); expect(violations, "Blocked browser requests violate the smoke policy").toEqual([]); }',
+    )
+    fragments(harness,
+        'let browserRequests = 0;',
+        'expect(browserRequests, "Exercise interactions must add no browser traffic").toBe(before);',
+        'expect(browserRequests, "Whole challenge journey adds no traffic").toBe(trafficAtStart);',
+        'await expect(mark).toHaveText(oracle.quote);',
+        'await expect(mark).toBeInViewport({ ratio: 1 });',
+        'await expect(origin).toBeFocused(); await expect(origin).toBeInViewport({ ratio: 1 });',
+        'await expect(choice).toHaveAttribute("aria-pressed", "true");',
+        'await page.emulateMedia({ forcedColors: "active" });',
+        'await expect(choice).toHaveCSS("border-style", "double");',
+        'await expect(region.locator(".challenge-feedback").first()).toBeEmpty();',
+        'await page.reload();',
+        'expect(backendReads - readsBeforeReload).toBe(caseId === "case-002" ? 1 : 0);',
+        'expect(browserRequests - trafficBeforeReload).toBeGreaterThan(0);',
+        'await challengeJourney(caseId, viewport.width);',
+        'await challengeJourney("case-002", viewport.width);',
+    )
+    fragments(harness,
+        'await contrast(notice, notice.locator(".."), [71, 84, 103], [238, 242, 246]);',
+        'await noticeContrast(); const policyBadge =',
+        'await targets(); await noticeContrast(); if (viewport.width === 1280)',
+        'await contrast(policyBadge, policyBadge, [71, 84, 103], [238, 242, 246]);',
+        'background: number[], minimum = 4.5) {',
+        'expect(ratio).toBeGreaterThanOrEqual(minimum);',
+        'await contrast(pending, pending, [71, 84, 103], [238, 242, 246]);',
+        'expect(badgeBox.y).toBeGreaterThanOrEqual(copyBox.y + copyBox.height);',
+        'expect(badgeBox.x + badgeBox.width).toBeLessThanOrEqual(headerBox.x + headerBox.width);',
+        'await reloadReset(caseId);', 'await reloadReset("case-002");',
+    )
+    reload_body = harness.partition("async function reloadReset(")[2].partition("\n  }\n")[0]
+    reload_body = compact(reload_body)
+    require(reload_body.count("awaitpage.reload();") == 1, "Expected one reloadReset navigation")
+    setup, reset = reload_body.split("awaitpage.reload();")
+    fragments(setup, RELOAD_ACTIONS,
+        'await expect(open).toHaveAttribute("aria-expanded", "true");',
+        'await expect(choice).toHaveAttribute("aria-pressed", "true");',
+        'await expect(feedback.first()).toContainText(`Correct. ${oracle.answer}.`);',
+        'await expect(authenticity).toHaveAttribute("aria-pressed", "true");',
+        'await expect(feedback.nth(1)).toContainText("Ungraded: the authentic source says “outside”");',
+        'await expect(source).toBeFocused(); await expect(source.locator("mark")).toHaveText(oracle.quote);',
+    )
+    require(setup.endswith(compact('''await expect(source.locator("mark")).toBeInViewport({ ratio: 1 });
+      });
+      const savedSample = caseId === "case-002" ? page.waitForResponse(response =>
+        response.url() === `${backendOrigin}/demo-fallback/case-002` && response.request().method() === "GET"
+      ) : null;
+      const readsBeforeReload = backendReads;
+      const trafficBeforeReload = browserRequests;''')), "Reload must immediately follow the observed source and read accounting")
+    fragments(reset,
+        'if (savedSample) expect((await savedSample).status()).toBe(200);',
+        'await expect(region).toHaveCount(0);',
+        'await expect(open).toHaveAttribute("aria-expanded", "false");',
+        'await expect(page.locator("mark")).toHaveCount(0);',
+        'if (caseId === "case-002") answers.push("Matches", "Does not match");',
+        'await expect(region.getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "false");',
+        'await expect(feedback).toHaveText(caseId === "case-002" ? ["", ""] : [""]);',
     )
     require(harness.index("await context.route(") < harness.index("await page.goto("), "Guard must precede navigation")
     require(not re.search(r"page\.route\(|\.evaluate\(|connectToServer\(|\$\$?eval\(|evaluateHandle\(|addInitScript\(|exposeFunction\(|exposeBinding\(", harness), "Unreviewed browser action")
@@ -356,6 +422,11 @@ class TestCITestSafety(unittest.TestCase):
                 self.assertEqual(result.stdout, expected_stdout)
                 self.assertEqual(result.stderr, "")
 
+    def test_browser_semantic_positive(self):
+        # Layout changes still satisfy semantic guards; byte pins remain separate.
+        harness = self.sources[HARNESS].replace("const before = browserRequests;", "const before  =  browserRequests;")
+        check_browser(self.sources[CONFIG], harness)
+
     def test_adversarial_mutations(self):
         attacks = [
             ("automatic secret injection", WORKFLOW, "    needs: [backend-unit]", "    needs: [backend-unit]\n    key: ${{ secrets.ANTHROPIC_API_KEY }}"),
@@ -411,6 +482,8 @@ class TestCITestSafety(unittest.TestCase):
             ("browser addInitScript", HARNESS, "  } finally {", '    await page.addInitScript(() => 0);\n  } finally {'),
             ("browser exposeFunction", HARNESS, "  } finally {", '    await page.exposeFunction("extra", () => 0);\n  } finally {'),
             ("browser exposeBinding", HARNESS, "  } finally {", '    await page.exposeBinding("extra", () => 0);\n  } finally {'),
+            ("unguarded frontend runs path", HARNESS, ' || url.pathname.toLowerCase().startsWith("/runs")', ""),
+            ("unchecked static preview traffic", HARNESS, "expect(backendReads).toBe(readsAtQueue);", ""),
             ("missing backend allowlist", HARNESS, " || !allowedBackend", ""),
             ("runs path in backend allowlist", HARNESS,
              '["/cases", "/demo-fallback/case-002"]', '["/cases", "/demo-fallback/case-002", "/runs"]'),
@@ -428,7 +501,41 @@ class TestCITestSafety(unittest.TestCase):
              'expect((await sampleResponse).status()).toBe(200);',
              'expect((await sampleResponse).status()).toBeLessThan(500);'),
         ]
+        attacks += [
+            ("missing total traffic counter", HARNESS, "    browserRequests++;\n", ""),
+            ("unchecked challenge traffic", HARNESS,
+             'expect(browserRequests, "Exercise interactions must add no browser traffic").toBe(before);', ""),
+            ("unchecked whole journey", HARNESS,
+             'expect(browserRequests, "Whole challenge journey adds no traffic").toBe(trafficAtStart);', ""),
+            ("unchecked authentic quote", HARNESS, 'await expect(mark).toHaveText(oracle.quote);', ""),
+            ("unchecked source viewport", HARNESS, 'await expect(mark).toBeInViewport({ ratio: 1 });', ""),
+            ("unchecked return viewport", HARNESS, 'await expect(origin).toBeFocused();\n        await expect(origin).toBeInViewport({ ratio: 1 });', 'await expect(origin).toBeFocused();'),
+            ("missing forced colors", HARNESS, 'await page.emulateMedia({ forcedColors: "active" });', ""),
+            ("missing reload accounting", HARNESS,
+             'expect(backendReads - readsBeforeReload).toBe(caseId === "case-002" ? 1 : 0);', ""),
+            ("missing case002 challenge", HARNESS, 'await challengeJourney("case-002", viewport.width);', ""),
+        ]
+        attacks += [
+            ("old neutral foreground", HARNESS, 'notice.locator(".."), [71, 84, 103]', 'notice.locator(".."), [102, 112, 133]'),
+            ("unmeasured case notices", HARNESS, "    await noticeContrast();\n    const policyBadge =", "    const policyBadge ="),
+            ("closed unanswered reload", HARNESS, RELOAD_ACTIONS, ""),
+            ("close after reload preconditions", HARNESS, "    await page.reload();",
+             '    await region.getByRole("button", { name: "Close challenge" }).click();\n    await page.reload();'),
+        ]
         expected_reasons = {
+            "old neutral foreground": "Missing policy text: await contrast(notice,",
+            "unmeasured case notices": "Missing policy text: await noticeContrast(); const policyBadge =",
+            "closed unanswered reload": "Missing policy text: await open.click();",
+            "close after reload preconditions": "Reload must immediately follow the observed source and read accounting",
+            "missing total traffic counter": 'Missing policy text: await context.route("**/*"',
+            "unchecked challenge traffic": 'Missing policy text: expect(browserRequests, "Exercise interactions',
+            "unchecked whole journey": 'Missing policy text: expect(browserRequests, "Whole challenge',
+            "unchecked authentic quote": "Missing policy text: await expect(mark).toHaveText(oracle.quote);",
+            "unchecked source viewport": "Missing policy text: await expect(mark).toBeInViewport",
+            "unchecked return viewport": "Missing policy text: await expect(origin).toBeFocused();",
+            "missing forced colors": "Missing policy text: await page.emulateMedia",
+            "missing reload accounting": "Missing policy text: expect(backendReads - readsBeforeReload)",
+            "missing case002 challenge": 'Missing policy text: await challengeJourney("case-002"',
             "automatic secret injection": "Automatic CI must not reference provider credentials",
             "unprotected trigger": "Only the reviewed automatic triggers are allowed",
             "duplicate server ownership": "CI must not own competing servers",
@@ -468,6 +575,8 @@ class TestCITestSafety(unittest.TestCase):
             "browser addInitScript": "Unreviewed browser action",
             "browser exposeFunction": "Unreviewed browser action",
             "browser exposeBinding": "Unreviewed browser action",
+            "unguarded frontend runs path": 'Missing policy text: await context.route("**/*"',
+            "unchecked static preview traffic": "Missing policy text: expect(backendReads).toBe(readsAtQueue);",
             "missing backend allowlist": 'Missing policy text: await context.route("**/*"',
             "runs path in backend allowlist": 'Missing policy text: await context.route("**/*"',
             "missing Run Review prohibition": 'Missing policy text: await expect(page.getByRole("button", { name: "Run Review" }))',

@@ -1,3 +1,5 @@
+import payerPreview from "./case-001.preview.json?raw";
+import escalationPreview from "./case-003.preview.json?raw";
 import type { CaseListItem, RunStatus, CaseDocument, CaseFacts, CaseFindings, Recommendation, EvidenceRef } from "./types";
 
 const DEFAULT_API_BASE = "http://localhost:8000";
@@ -106,15 +108,30 @@ export async function getCases(): Promise<CaseListItem[]> {
   return requestJson<CaseListItem[]>("/cases");
 }
 
-export interface SavedSample {
-  case_id: "case-002";
+export type SampleCaseId = "case-001" | "case-002" | "case-003";
+
+export function isSampleCaseId(id: string): id is SampleCaseId {
+  return id === "case-001" || id === "case-002" || id === "case-003";
+}
+
+interface Presentation {
   facility_id: string;
   documents: CaseDocument[];
   retrieved_policy_sections: string[];
   facts: CaseFacts;
   findings: CaseFindings;
+}
+
+export interface SavedSample extends Presentation {
+  case_id: "case-002";
   recommendation: Recommendation;
 }
+
+type StaticSample = Presentation & (
+  | { case_id: "case-001"; status: "approval_requested" }
+  | { case_id: "case-003"; status: "escalated"; recommendation: null }
+);
+export type PublicSample = SavedSample | StaticSample;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -134,10 +151,10 @@ function isEvidenceList(value: unknown): value is EvidenceRef[] {
   );
 }
 
-function isSample(value: unknown): value is SavedSample {
-  if (!isRecord(value) || value.case_id !== "case-002" || !isText(value.facility_id) ||
+function hasPresentationFields(value: unknown): value is Presentation & Record<string, unknown> {
+  if (!isRecord(value) || !isText(value.facility_id) ||
     !/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(value.facility_id)) return false;
-  const { documents, facts, findings, recommendation } = value;
+  const { documents, facts, findings } = value;
   return Array.isArray(documents) && documents.length > 0 && documents.every((doc) =>
     isRecord(doc) && isText(doc.doc_id) && isText(doc.text) &&
     typeof doc.type === "string" && ["denial_letter", "auth_request", "clinical_notes"].includes(doc.type)
@@ -149,8 +166,13 @@ function isSample(value: unknown): value is SavedSample {
     facts.confidence >= 0 && facts.confidence <= 1 && isEvidenceList(facts.evidence_refs) &&
     isRecord(findings) && isTextList(findings.missing_items) && isTextList(findings.conflicts) &&
     (findings.appeal_basis === null || typeof findings.appeal_basis === "string") &&
-    typeof findings.should_escalate === "boolean" && isEvidenceList(findings.evidence_refs) &&
-    isRecord(recommendation) && isText(recommendation.action_type) &&
+    typeof findings.should_escalate === "boolean" && isEvidenceList(findings.evidence_refs);
+}
+
+function isSample(value: unknown): value is SavedSample {
+  if (!hasPresentationFields(value) || value.case_id !== "case-002") return false;
+  const recommendation = value.recommendation;
+  return isRecord(recommendation) && isText(recommendation.action_type) &&
     isText(recommendation.rationale) && isText(recommendation.draft_text);
 }
 
@@ -168,6 +190,52 @@ export async function getSavedSample(caseId: "case-002" = "case-002"): Promise<S
     findings: sample.findings,
     recommendation: sample.recommendation,
   };
+}
+
+// The two bundled previews have reviewed, case-specific citations.
+const escalationQuote = "Conflicting denial reasons require compliance review before appeal.";
+const staticCitations = {
+  "case-001": {
+    facts: [["auth-request", "Physician order dated 04/08/2026 attached."]],
+    findings: [["notes", "Physician order signed and attached."]],
+  },
+  "case-003": {
+    facts: [["denial-letter", escalationQuote]],
+    findings: [
+      ["denial-letter", escalationQuote],
+      ["notes", "No functional assessment completed since 02/01/2026."],
+    ],
+  },
+} as const;
+
+function hasStaticCitations(id: keyof typeof staticCitations, sample: Presentation): boolean {
+  return (["facts", "findings"] as const).every(group => {
+    const expected = staticCitations[id][group];
+    const refs = sample[group].evidence_refs;
+    return refs.length === expected.length && refs.every((ref, index) => {
+      const [docId, quote] = expected[index];
+      return ref.doc_id === docId && ref.quote === quote &&
+        sample.documents.some(doc => doc.doc_id === docId && doc.text.includes(quote));
+    });
+  });
+}
+
+export async function getPublicPreview(caseId: SampleCaseId): Promise<PublicSample> {
+  if (caseId === "case-002") return getSavedSample(caseId);
+  if (!isSampleCaseId(caseId)) throw new Error("Sample preview unavailable.");
+  const value: unknown = JSON.parse(caseId === "case-001" ? payerPreview : escalationPreview);
+  if (hasPresentationFields(value) && value.case_id === caseId && hasStaticCitations(caseId, value)) {
+    const { facility_id, documents, retrieved_policy_sections, facts, findings } = value;
+    const fields = { facility_id, documents, retrieved_policy_sections, facts, findings };
+    if (caseId === "case-001" && value.status === "approval_requested" && !findings.should_escalate &&
+        !("recommendation" in value)) {
+      return { ...fields, case_id: caseId, status: "approval_requested" };
+    }
+    if (caseId === "case-003" && value.status === "escalated" && findings.should_escalate && value.recommendation === null) {
+      return { ...fields, case_id: caseId, status: "escalated", recommendation: null };
+    }
+  }
+  throw new Error("The sample could not be displayed.");
 }
 
 export async function getRun(

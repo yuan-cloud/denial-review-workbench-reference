@@ -1,0 +1,151 @@
+/* Public synthetic queue and case previews. */
+.public-preview {
+  --drw-label: #475467;
+  --drw-neutral-text: var(--drw-label);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.public-preview :focus-visible {
+  outline: 3px solid #174a94;
+  outline-offset: 2px;
+}
+.public-preview button,
+.public-preview nav a {
+  min-height: 44px;
+  min-width: 44px;
+}
+.sample-skip {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.sample-skip:focus {
+  clip-path: none;
+  width: auto;
+  height: auto;
+  z-index: 3;
+  background: white;
+  color: #163a67;
+  padding: 12px;
+}
+.sample-case-cards {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  list-style: none;
+}
+.sample-case-cards > li {
+  border: 1px solid #b9c4cf;
+  border-radius: 10px;
+  padding: 16px;
+}
+.sample-case-cards h3,
+.sample-case-cards p {
+  margin: 0 0 10px;
+}
+.sample-section-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@media (max-width: 639px) {
+  .sample-documents-header > div {
+    flex-direction: column;
+  }
+  .sample-documents-header > div > :first-child {
+    align-self: stretch;
+  }
+  .public-preview #sample-documents section[id^="doc-"] > div:has(> .workbench-status-pill) {
+    flex-direction: column;
+  }
+  .public-preview #sample-documents section[id^="doc-"] .workbench-status-pill {
+    box-sizing: border-box;
+    width: max-content;
+    min-width: min-content;
+    max-width: 100%;
+    overflow-wrap: normal;
+  }
+}
+
+/* Public evidence and controls; operator markup has no public-preview ancestor. */
+.public-preview button {
+  border: 1px solid #475467 !important;
+  border-radius: 6px;
+  background: #ffffff !important;
+  color: #101828 !important;
+  font: inherit;
+  line-height: 1.5;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+.public-preview button:hover { background: #eef2f6 !important; }
+.public-preview button:active { border-width: 3px !important; }
+.public-preview button:disabled {
+  background: #f3f5f8 !important;
+  color: #475467 !important;
+  cursor: not-allowed;
+}
+.public-preview button[aria-pressed="true"] {
+  border-width: 3px !important;
+  font-weight: 700;
+  text-decoration: underline;
+}
+.public-preview :is(h1, [tabindex="-1"]):focus {
+  outline: 3px solid #174a94;
+  outline-offset: 2px;
+}
+.public-preview .sample-documents-header { position: static !important; }
+.public-preview .sample-citation {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  text-align: left;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.public-preview .sample-source-label {
+  display: block;
+  font-weight: 600;
+}
+.public-preview .sample-evidence-label {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 12px 0 4px;
+}
+.public-preview .sample-no-citation { color: #475467; }
+.public-preview #sample-documents mark {
+  color: #101828;
+  border-bottom: 2px solid currentColor;
+}
+.public-preview #sample-documents button { margin-top: 12px; }
+.evidence-challenge {
+  background: #ffffff;
+  color: #101828;
+  border-left: 4px solid #475467;
+  padding: 16px;
+  font-size: 16px;
+  line-height: 1.6;
+  min-width: 0;
+}
+.challenge-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.challenge-heading h2 { margin: 0; flex: 1; }
+.evidence-challenge h3 { font-size: 16px; margin-bottom: 4px; }
+.evidence-challenge blockquote { margin: 8px 0 12px; padding-left: 12px; border-left: 3px solid #475467; }
+.evidence-challenge fieldset { border: 0; margin: 16px 0 0; padding: 0; min-width: 0; }
+.evidence-challenge legend { font-weight: 600; margin-bottom: 8px; }
+.challenge-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.challenge-feedback:not(:empty) { margin-top: 12px; border-left: 3px solid #475467; padding-left: 12px; }
+.challenge-feedback p { margin: 8px 0; }
+.altered-quotation { border-left-style: dashed !important; }
+@media (forced-colors: active) {
+  .public-preview button { border-color: ButtonText !important; color: ButtonText !important; background: ButtonFace !important; }
+  .public-preview button[aria-pressed="true"] { border-style: double !important; }
+  .public-preview :focus-visible,
+  .public-preview :is(h1, [tabindex="-1"]):focus { outline-color: Highlight; }
+  .public-preview #sample-documents mark { color: CanvasText; background: Canvas !important; }
+  .evidence-challenge, .challenge-feedback, .evidence-challenge blockquote { border-color: CanvasText; }
+}
+
+.public-preview .sample-skip:focus { box-sizing: border-box; min-width: 44px; min-height: 44px; }

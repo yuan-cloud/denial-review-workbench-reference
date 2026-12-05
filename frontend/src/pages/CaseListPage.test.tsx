@@ -41,15 +41,18 @@ beforeEach(() => {
 });
 
 describe("CaseListPage", () => {
-  it("offers only the available sample in public mode", async () => {
+  it("offers the three known samples and leaves unknown cases unavailable", async () => {
     const onSelectCase = vi.fn();
     const onExploreSample = vi.fn();
-    mockFetch.mockResolvedValueOnce(okResponse([...fullCases, { ...fullCases[0], case_id: "case-003" }]));
+    mockFetch.mockResolvedValueOnce(okResponse([...fullCases, { ...fullCases[0], case_id: "case-003" }, { ...fullCases[0], case_id: "case-004" }]));
     render(<CaseListPage onSelectCase={onSelectCase} onExploreSample={onExploreSample} />);
-    await userEvent.click(await screen.findByRole("button", { name: "Explore sample" }));
-    expect(onExploreSample).toHaveBeenCalledOnce();
+    for (const id of ["case-001", "case-002", "case-003"]) {
+      await userEvent.click(await screen.findByRole("button", { name: `Explore sample for ${id}` }));
+    }
+    expect(onExploreSample.mock.calls).toEqual([["case-001"], ["case-002"], ["case-003"]]);
+    expect(screen.getByText("Payer authorization received")).toBeVisible();
     expect(onSelectCase).not.toHaveBeenCalled();
-    expect(screen.getAllByText("Sample preview unavailable")).toHaveLength(2);
+    expect(screen.getByText("Sample preview unavailable")).toBeVisible();
     expect(screen.queryByRole("button", { name: /run review|approve|replay/i })).not.toBeInTheDocument();
     expect(mockFetch.mock.calls).toEqual([["http://localhost:8000/cases"]]);
   });

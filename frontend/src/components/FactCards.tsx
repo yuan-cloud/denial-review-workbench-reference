@@ -9,7 +9,9 @@ import {
 } from "../ui/workbench";
 
 interface Props {
+  payerAuthorization?: boolean;
   facts: CaseFacts | null;
+  onCitationOrigin?: (button: HTMLButtonElement) => void;
   onEvidenceClick: (docId: string, quote: string) => void;
   sampleDescription?: string;
 }
@@ -32,7 +34,7 @@ function confidenceLabel(confidence: number): string {
   return "Low";
 }
 
-export default function FactCards({ facts, onEvidenceClick, sampleDescription }: Props) {
+export default function FactCards({ facts, onEvidenceClick, onCitationOrigin, sampleDescription, payerAuthorization = false }: Props) {
   if (!facts) {
     return (
       <div style={{ marginBottom: 20 }}>
@@ -54,14 +56,18 @@ export default function FactCards({ facts, onEvidenceClick, sampleDescription }:
       <WorkbenchSectionHeading
         title="Extracted Facts"
         description={sampleDescription ?? "Structured outputs from the first model pass."}
-        sticky
+        sticky={!sampleDescription}
       />
 
       <div style={{ ...workbenchStyles.cardGrid, marginBottom: 12 }}>
         <Card label="Payer" value={facts.payer} />
         <Card label="Service" value={facts.service_requested} />
-        <Card label="Denial Reason" value={facts.denial_reason} />
-        <WorkbenchField
+        <Card label={sampleDescription && payerAuthorization ? "Authorization status" : "Denial Reason"}
+          value={sampleDescription && payerAuthorization ? "Payer authorized; human review pending" : facts.denial_reason} />
+        {sampleDescription ? <div>
+          <span>{pct}</span> · Precomputed confidence
+          <p>Confidence is a precomputed sample value, not measured accuracy.</p>
+        </div> : <WorkbenchField
           label="Confidence"
           style={{ background: confidenceBg(facts.confidence) }}
         >
@@ -85,18 +91,24 @@ export default function FactCards({ facts, onEvidenceClick, sampleDescription }:
               {confidenceLabel(facts.confidence)}
             </span>
           </div>
-        </WorkbenchField>
+        </WorkbenchField>}
       </div>
 
       {facts.evidence_refs.length > 0 && (
-        <div style={{ marginTop: 4 }}>
-          <div style={{ ...workbenchStyles.label, marginBottom: 4 }}>Evidence</div>
+        <div style={{ marginTop: 4 }} role={sampleDescription ? "group" : undefined}
+          aria-label={sampleDescription ? "Extracted facts evidence" : undefined}>
+          <div className={sampleDescription ? "sample-evidence-label" : undefined}
+            style={sampleDescription ? undefined : { ...workbenchStyles.label, marginBottom: 4 }}>{sampleDescription ? "Evidence for extracted facts" : "Evidence"}</div>
           <div style={{ display: "grid", gap: 2 }}>
             {facts.evidence_refs.map((ref, i) => (
               <button
                 key={i}
-                onClick={() => onEvidenceClick(ref.doc_id, ref.quote)}
-                style={{
+                className={sampleDescription ? "sample-citation" : undefined}
+                onClick={(event) => {
+                  onCitationOrigin?.(event.currentTarget);
+                  onEvidenceClick(ref.doc_id, ref.quote);
+                }}
+                style={sampleDescription ? undefined : {
                   display: "block",
                   width: "100%",
                   textAlign: "left",
@@ -109,7 +121,8 @@ export default function FactCards({ facts, onEvidenceClick, sampleDescription }:
                   cursor: "pointer",
                 }}
               >
-                <span style={{ color: palette.link, fontWeight: 500 }}>
+                <span className={sampleDescription ? "sample-source-label" : undefined}
+                  style={sampleDescription ? undefined : { color: palette.link, fontWeight: 500 }}>
                   {formatDocumentLabel(ref.doc_id)}
                 </span>
                 {": "}

@@ -2,7 +2,15 @@
 
 This page records which checks were actually executed, which parts of the product they cover, and what remains unverified. All test fixtures discussed here are fictional. None of the automated checks invoked a paid model provider.
 
-## GitHub CI for this repository
+## Three-case preview
+
+On December 2, 2026, a local Chromium run exercised all three cases at 1280 × 900 and 390 × 844. It covered all nine graded choices, both ungraded choices, exact source highlighting, return focus, six reloads after an answer and source inspection, and request accounting. Answering added no application request. These keyboard, geometry, contrast and forced-colors checks cover the tested browser states. They do not establish screen-reader or WCAG conformance.
+
+The README desktop image is a full-page capture from the 1280 × 900 viewport. The mobile escalation image shows the first 390 × 844 viewport. Both came from the local compiled frontend and an owned loopback backend with fictional data. Neither image records a hosted release.
+
+[CI runs for this repository](https://github.com/yuan-cloud/denial-review-workbench-reference/actions/workflows/ci.yml) identify the revision each run tested. The earlier results below describe the one-preview version.
+
+## First GitHub CI run for this repository
 
 On November 17, 2026, GitHub Actions ran the checked-in workflow (`.github/workflows/ci.yml`) in this repository on its first commit, `97a5c3f41648e5ed9bfca17e176e25f243921bb8`, after a push to `main`: [run 44128792850](https://github.com/yuan-cloud/denial-review-workbench-reference/actions/runs/44128792850). All five jobs completed with a conclusion of success: Backend pytest (unit + routes), Frontend vitest, Owned backend GET checks, Provider-free Playwright case-list smoke, and Sensitive-term grep. This records the job conclusions only. The counts and coverage in the next section come from the earlier run on a predecessor snapshot. The workflow does not run the guarded public build or any hosted-site check, and the sensitive-term grep covers only its configured patterns and folders.
 
@@ -22,7 +30,7 @@ That earlier run confirms that those checks executed on the predecessor snapshot
 
 ## Frontend build and local browser evidence
 
-On November 10, 2026, the same frontend source completed the following checks on macOS. The November 11 run above reproduced the test total, the type check and the ordinary build; the guarded public build and the artifact hash were not reproduced in that run.
+On November 10, 2026, the earlier one-preview frontend completed the following checks on macOS. The November 11 run above reproduced the test total, the type check and the ordinary build; the guarded public build and the artifact hash were not reproduced in that run.
 
 | Check | Result |
 | --- | --- |
@@ -41,7 +49,7 @@ On November 11, Chromium rendered the actual compiled `index.html` and JavaScrip
 - Only `GET /cases` and `GET /demo-fallback/case-002` were observed by the local fixture.
 - The preview displayed three documents, two missing-document findings, source quote highlighting and a read-only next action; no Run Review, Approve or Replay controls were visible.
 
-The [case review screenshot](screenshots/public-case-002-source-evidence-desktop.png) and [queue screenshot](screenshots/public-synthetic-queue-desktop.png) were captured from this local build. They are **not screenshots of the hosted release**.
+The [original case review screenshot](https://github.com/yuan-cloud/denial-review-workbench-reference/blob/8de2e33120a936e7cba5b5f1572658e751385a20/docs/screenshots/public-case-002-source-evidence-desktop.png) and [original queue screenshot](screenshots/public-synthetic-queue-desktop.png) came from the November local build.
 
 ## Additional source checks and a dated routing observation
 
@@ -51,7 +59,7 @@ One further item concerns the hosted server, not this source. On November 10, 20
 
 ## Local quickstart and test run
 
-On November 13, 2026, the two [quickstart](quickstart.md) commands were run on Linux from a copy of this source, with Python 3.13.7, Bun 1.3.14 and no provider key in the environment. The run differed from the quickstart as written in two ways:
+On November 13, 2026, the two [quickstart](quickstart.md) commands were run on Linux from the earlier one-preview source, with Python 3.13.7, Bun 1.3.14 and no provider key in the environment. The run differed from the quickstart as written in two ways:
 
 - **Backend port.** The backend listened on port 18000 because 8000 was already in use on that machine, and `VITE_API_BASE` was set to match. The frontend used the documented port 5274. The commands were not run with port 8000.
 - **Dependencies.** Nothing was installed for the check. It reused a Python environment that already met the runtime minimums in `requirements.txt`, and frontend packages that were already installed, each at the version recorded in `frontend/bun.lock`. A fresh `pip install` or `bun install` was not run, so the check does not show that installation succeeds.
@@ -65,12 +73,12 @@ With those differences:
 
 This was a development-server check on one machine. It did not exercise a fresh installation, the documented port 8000, the hosted site, the optional operator workflow or a production build.
 
-On the same machine and date, again without installing anything, a copy of this source passed the 229 backend tests, the 24 Caddy fixture tests, the CI-policy suite with its 45 mutation cases, the TypeScript check, the ordinary build (41 modules) and all 198 frontend tests with Node.js 24.16.0 as `node`. With Bun's `node` shim first on the path instead, one timing-sensitive `RunPage` test timed out in two of two runs.
+On the same machine and date, again without installing anything, the earlier one-preview source passed the 229 backend tests, the 24 Caddy fixture tests, the CI-policy suite with its 45 mutation cases, the TypeScript check, the ordinary build (41 modules) and all 198 frontend tests with Node.js 24.16.0 as `node`. With Bun's `node` shim first on the path instead, one timing-sensitive `RunPage` test timed out in two of two runs.
 
 ## Not established by these checks
 
 - A signed-out desktop and mobile browser acceptance test of this frontend **on the hosted URL**.
-- Per-job test counts or coverage from this repository's own CI run beyond the job conclusions recorded above. The November 11 counts come from a run on a predecessor snapshot elsewhere.
+- Per-job counts from the November 17 run beyond the conclusions recorded here. The November 11 counts come from a run on a predecessor snapshot elsewhere.
 - The quickstart exactly as documented. The November 13 check substituted backend port 18000 and reused installed dependencies; a fresh installation, the port-8000 commands and platforms other than that Linux machine were not tested. The CI workflow installs its own dependencies and starts the backend and a built frontend through its own harness, not through the quickstart commands.
 - The current routing, TLS or access control of any running server. The November 10 inspection above is a dated observation, and the Caddy fixture tests run offline.
 - Any release, deployment or rollback of the hosted site. This repository contains no deployment, release or rollback tooling; `build:public` is a guarded build command and the Caddy files are test fixtures.

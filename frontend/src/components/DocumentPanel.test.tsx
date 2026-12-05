@@ -148,6 +148,13 @@ describe("sample evidence feedback", () => {
     expect(document.querySelector("mark")).toBeNull();
   });
 
+  it("rejects case-only differences in a public quote", () => {
+    render(<DocumentPanel sample documents={sampleDocs} retrievedPolicySections={[]}
+      facilityId="facility-a" activeQuote={{ doc_id: "denial-letter", quote: "PHYSICAL THERAPY" }} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Quote not found in sample source");
+    expect(document.querySelector("mark")).toBeNull();
+  });
+
   it("announces and focuses a located sample quote", () => {
     render(<DocumentPanel sample documents={sampleDocs} retrievedPolicySections={[]}
       facilityId="facility-a" activeQuote={{ doc_id: "denial-letter", quote: "physical therapy" }} />);

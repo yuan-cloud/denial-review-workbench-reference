@@ -5,9 +5,12 @@ The application has two paths: a saved synthetic preview for read-only explorati
 ```mermaid
 flowchart TD
     Queue["Default case queue"] -->|"GET /cases"| API["FastAPI"]
-    Queue --> Sample["Explore sample: case-002"]
+    Queue --> Bundled["Cases 001 and 003 · bundled fixtures"]
+    Bundled --> Projection
+    Queue --> Sample["Case 002 · saved snapshot"]
     Sample -->|"GET /demo-fallback/case-002"| Saved["Saved synthetic RunStatus"]
     Saved --> Projection["Browser validates and selects display fields"]
+    Projection --> Challenge["Browser verifies packet and authored judgment"]
     Operator["Optional local operator UI"] -->|"POST /runs"| Pipeline["Extract → retrieve → analyze → conditional draft"]
     Pipeline --> Provider["Anthropic adapter"]
     Pipeline --> Log["Local JSONL log"]
@@ -19,13 +22,13 @@ flowchart TD
 
 ## Saved preview
 
-[App.tsx](../frontend/src/App.tsx) uses a `View` union for case, preview and operator-run views. Unless `VITE_OPERATOR_UI` is exactly `true`, run controls are not exposed. Case-002 alone has a saved preview; cases 001 and 003 remain visible in the queue.
+[App.tsx](../frontend/src/App.tsx) uses a `View` union for case, preview and operator-run views. Unless `VITE_OPERATOR_UI` is exactly `true`, run controls are not exposed. Cases 001 and 003 load bundled fixtures. Case 002 reads the backend snapshot.
 
 [GET /demo-fallback/{case_id}](../backend/app/main.py) validates the case identifier, reads `saved_demo_run.json` and validates it as `RunStatus`. The case-002 response includes the full snapshot: top-level documents, policy excerpts, facts, findings, recommendation, run identifiers and seven synthetic events. Missing saved fixtures return 404; invalid JSON or schema produces 500. The route does not invoke the pipeline, approval or persisted-log replay.
 
 [getSavedSample](../frontend/src/api.ts) requests that response, validates the display shape and returns only the top-level presentation fields. This is browser-side validation and projection. It is not server-side minimization, redaction or a confidentiality boundary; nested objects are retained as supplied once accepted. The entire response must be suitable for exposure.
 
-[SyntheticPreviewPage](../frontend/src/pages/SyntheticPreviewPage.tsx) renders source inspection, facts, gaps and a read-only recommendation. It provides loading, error and retry states, focus restoration and evidence navigation. It has no approval editor or persisted replay control. See [data lineage](data-lineage.md) for the distinction between top-level fixture content and nested event payloads.
+[SyntheticPreviewPage](../frontend/src/pages/SyntheticPreviewPage.tsx) renders source inspection, facts, gaps and the case-specific outcome. The browser checks a SHA-256 digest of the canonical case, facility, documents and policy text, plus the expected evidence references and case state, before offering an authored judgment. Source inspection and answers use the loaded sample. Closing the challenge or reloading clears the answer. It provides loading, error and retry states, focus restoration and evidence navigation. It has no approval editor or persisted replay control. See [data lineage](data-lineage.md) for the distinction between top-level fixture content and nested event payloads.
 
 ## Local operator workflow
 
@@ -55,7 +58,7 @@ The backend implements no authentication or authorization. The CORS origin and f
 
 The final approval includes the recommendation, optional caller-supplied reviewer label and SHA-256 identities for the key and canonical request. Identical retries can reconfirm durability and return the original result; conflicting requests or another approval key return 409. The reviewer label is not authenticated. The cache is updated only after the durable commit; a cache-update failure does not undo that commit.
 
-Persistence errors distinguish definitely uncommitted from unknown outcomes. Routes return 503 with bounded retry or inspection guidance. This does not provide atomic transactions across a whole pipeline, backup/restore, tamper evidence or distributed storage guarantees.
+Persistence errors distinguish definitely uncommitted from unknown outcomes. For an unknown durability outcome, retry once with the same key and identical request. The retry may confirm the existing approval, complete an eligible pending approval, reject unsafe history or report another persistence failure. An approved read alone cannot confirm durability. Leave a continuing unknown outcome unconfirmed and preserve unsafe history. For a definitely uncommitted approval, use the same key if the route advises a retry. If an interrupted bootstrap left audit bytes, preserve them for operator recovery and stop automatic retries. This does not provide atomic transactions across a whole pipeline, backup/restore, tamper evidence or distributed storage guarantees.
 
 ## Retrieval and replay semantics
 

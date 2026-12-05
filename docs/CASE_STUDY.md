@@ -2,7 +2,7 @@
 
 The engineering problem is to preserve the relationship between a case packet, a proposed next action and a reviewer's final text. A polished draft alone does not explain which documents were available, which policy excerpts were selected, or what changed at approval. This prototype puts those elements beside one another and records workflow events for later reconstruction.
 
-Three fictional cases illustrate the workflow. The [quickstart](quickstart.md) opens the saved read-only sample; live provider calls and approval belong to the optional local operator workflow.
+Three fictional cases illustrate the workflow. The [quickstart](quickstart.md) opens the three read-only examples; live provider calls and approval belong to the optional local operator workflow.
 
 ## How the system evolved
 
@@ -16,7 +16,13 @@ The sample combines a denial letter, an authorization request and clinical notes
 
 This connection helps a reviewer inspect a claim. It does not validate the inference: a quote may be present while the accompanying conclusion is unsupported. [Pipeline prompts](../backend/app/pipeline.py) request verbatim quotations, but the backend schema checks their shape rather than proving entailment or verifying every quote against its document. Reviewers must still read the underlying material.
 
-The checked-in sample is a presentation snapshot. Its top-level documents and rationale are not identical to every nested event payload, and its two policy excerpts are condensed fixture text rather than verbatim sections of the [Facility A policy](../data/policies/facility-a.md). The preview deliberately displays the top-level fields; it is not an audit replay. [Data lineage](data-lineage.md) describes these distinctions and the seven synthetic events returned by the server.
+The saved case-002 response is a presentation snapshot. Its top-level documents and rationale differ from some nested event payloads. Its two stored policy entries do not appear verbatim in the [Facility A policy](../data/policies/facility-a.md). Their editing history is unknown. The preview deliberately displays the top-level fields; it is not an audit replay. [Data lineage](data-lineage.md) describes these distinctions and the seven synthetic events returned by the server.
+
+## When a quotation is insufficient
+
+Case 001 contains a physician order dated April 8. The requested service date is absent. Finding the order therefore establishes its wording but leaves the timing claim unresolved. In case 002, the notes explicitly say they were outside the window. Case 003 supplies both the conflicting denial reasons and a direction to seek compliance review.
+
+The [challenge verifier](../frontend/src/evidence-challenges.ts) binds each authored answer to its case, facility, document and policy text, expected references and case state. A changed packet can still contain the original quotation. If verification fails, the browser withholds the judgment. A verified packet with insufficient evidence can legitimately yield **Not established**.
 
 ## A bounded pipeline
 
@@ -54,7 +60,7 @@ Read-only replay skips malformed JSONL records through the event reader, then va
 
 ## Public sample versus local operations
 
-The default frontend shows a case queue and a saved case-002 preview. `GET /demo-fallback/case-002` reads the checked-in fixture as a full `RunStatus`, including documents and all seven synthetic events. The frontend's `getSavedSample` validates required display fields and returns a projection for rendering. Omitted UI fields are still present in the network response.
+The default frontend shows three read-only cases. Cases 001 and 003 use bundled fixtures. `GET /demo-fallback/case-002` reads the checked-in fixture as a full `RunStatus`, including documents and all seven synthetic events. The frontend's `getSavedSample` validates required display fields and returns a projection for rendering. Omitted UI fields are still present in the network response.
 
 The preview neither starts a model run nor approves or replays persisted history. Enabling the operator UI exposes operational controls locally, but the backend routes exist independently of that switch. The [Caddy fixture](../backend/tests/fixtures/caddy/README.md) illustrates a public edge denying the whole `/runs*` prefix. Its acceptance tests do not prove current production routing, TLS or authentication.
 

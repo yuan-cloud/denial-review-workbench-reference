@@ -1,6 +1,6 @@
 # Local synthetic sample
 
-The saved case-002 example opens without an API key or live model analysis. It reads case metadata and a saved snapshot; it does not start a model run, approve a recommendation or replay persisted audit history.
+All three fictional cases open without a provider key. The queue loads from the local backend. Cases 001 and 003 use frontend fixtures. Case 002 loads a saved backend snapshot.
 
 ## Prerequisites
 
@@ -30,7 +30,7 @@ env -u VITE_OPERATOR_UI VITE_PORT=5274 VITE_API_BASE=http://127.0.0.1:8000 \
 
 Keep `VITE_OPERATOR_UI` absent from any local Vite environment files as well. If either port is already occupied, stop and choose a consistent pair of local settings; do not attach to an unknown service. The frontend's strict-port setting prevents silently moving to a different port.
 
-Open `http://127.0.0.1:5274`. The queue should show three fictional cases. Choose **Explore sample** for case-002, inspect its three documents and two missing items, and activate a source citation to focus the quoted passage. The draft is read-only. **Back to case queue** restores focus to the sample button. The other two cases show **Sample preview unavailable**.
+Open `http://127.0.0.1:5274`, choose **Explore sample** on case 002 and select **Try evidence challenge**. Judge the timing claim, then select **Inspect authentic source**. The highlighted Clinical Notes sentence says the notes were outside the 30-day window. **Return to citation** restores the initiating control. Try **Inspect original wording** in the ungraded exercise. Return to the queue and open cases 001 and 003 to inspect the missing service date and the escalation explanation. The displayed documentation request is a draft. Opening the example sends nothing to the payer.
 
 Among other routes, the API exposes `GET /health`, `GET /cases` and `GET /demo-fallback/case-002`. The last route sends the entire saved `RunStatus`, including seven synthetic events; the UI selects display fields in the browser. A missing or invalid fixture produces an error rather than silently invoking a model. See [data lineage](data-lineage.md).
 

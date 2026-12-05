@@ -14,7 +14,7 @@ export const palette = {
   borderStrong: "#c3ccd7",
   text: "#101828",
   textMuted: "#667085",
-  textSubtle: "#8d98a7",
+  textSubtle: "var(--drw-label, #8d98a7)",
   primary: "#175cd3",
   primaryHover: "#1849a9",
   primarySoft: "#eaf2ff",
@@ -89,7 +89,7 @@ function toneStyles(tone: Tone): CSSProperties {
       return {
         background: palette.neutralSoft,
         border: `1px solid ${palette.border}`,
-        color: palette.textMuted,
+        color: `var(--drw-neutral-text, ${palette.textMuted})`,
       };
   }
 }
@@ -385,7 +385,9 @@ export function WorkbenchPageHeader({
   title,
   description,
   actions,
+  as: Title = "div",
 }: {
+  as?: "div" | "h1";
   eyebrow?: string;
   title: string;
   description?: string;
@@ -402,9 +404,9 @@ export function WorkbenchPageHeader({
     >
       <div style={{ flex: 1, minWidth: 0 }}>
         {eyebrow ? <div style={workbenchStyles.eyebrow}>{eyebrow}</div> : null}
-        <div style={{ fontSize: isMobile ? 20 : 24, fontWeight: 700, letterSpacing: "-0.02em" }}>
+        <Title style={{ margin: 0, fontSize: isMobile ? 20 : 24, fontWeight: 700, letterSpacing: "-0.02em" }}>
           {title}
-        </div>
+        </Title>
         {description ? (
           <div style={{ ...workbenchStyles.description, marginTop: 6 }}>
             {description}
@@ -478,6 +480,7 @@ export function WorkbenchSummaryItem({
 }
 
 export function WorkbenchSectionHeading({
+  className,
   eyebrow,
   title,
   description,
@@ -486,6 +489,7 @@ export function WorkbenchSectionHeading({
   actions,
   as: Tag = "h2",
 }: {
+  className?: string;
   eyebrow?: string;
   title: string;
   description?: string;
@@ -496,6 +500,7 @@ export function WorkbenchSectionHeading({
 }) {
   return (
     <div
+      className={className}
       style={
         sticky
           ? workbenchStyles.sectionHeading
@@ -592,6 +597,7 @@ export function WorkbenchStatusPill({
 }: PropsWithChildren<{ tone?: Tone }>) {
   return (
     <span
+      className="workbench-status-pill"
       style={{
         ...toneStyles(tone),
         display: "inline-flex",
@@ -632,6 +638,7 @@ export function WorkbenchActionBar({
 }
 
 export function WorkbenchButton({
+  touchTarget = false,
   variant = "secondary",
   size = "md",
   style,
@@ -640,12 +647,14 @@ export function WorkbenchButton({
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: ButtonVariant;
   size?: ButtonSize;
+  touchTarget?: boolean;
 }) {
   return (
     <button
       {...buttonProps}
       style={{
         ...buttonStyles(variant, size, Boolean(buttonProps.disabled)),
+        ...(touchTarget ? { minHeight: 44 } : {}),
         ...style,
       }}
     >

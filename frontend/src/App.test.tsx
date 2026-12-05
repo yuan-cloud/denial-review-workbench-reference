@@ -15,6 +15,7 @@ function okResponse(data: unknown) {
 }
 
 beforeEach(() => {
+  window.history.replaceState(null, "", "/");
   mockFetch.mockReset();
   vi.stubEnv("VITE_OPERATOR_UI", undefined);
 });
@@ -26,8 +27,8 @@ describe("App", () => {
     vi.stubEnv("VITE_OPERATOR_UI", flag);
     mockFetch.mockResolvedValue(okResponse([{ case_id: "case-001" }, { case_id: "case-002" }, { case_id: "case-003" }]));
     render(<App />);
-    expect(await screen.findAllByRole("button", { name: "Explore sample" })).toHaveLength(1);
-    expect(screen.getAllByText("Sample preview unavailable")).toHaveLength(2);
+    expect(await screen.findAllByRole("button", { name: /^Explore sample for case-/ })).toHaveLength(3);
+    expect(screen.queryByText("Sample preview unavailable")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Run Review" })).not.toBeInTheDocument();
     expect(mockFetch.mock.calls).toEqual([["http://localhost:8000/cases"]]);
   });
@@ -38,9 +39,10 @@ describe("App", () => {
       .mockResolvedValueOnce(okResponse(sample)).mockResolvedValueOnce(okResponse(cases));
     const user = userEvent.setup();
     render(<App />);
-    const explore = await screen.findByRole("button", { name: "Explore sample" });
+    const explore = await screen.findByRole("button", { name: "Explore sample for case-002" });
     explore.focus();
     await user.keyboard("{Enter}");
+    expect(window.location.hash).toBe("#case-002");
     expect(await screen.findByText(sample.recommendation.rationale)).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
     for (const ref of [...sample.facts.evidence_refs, ...sample.findings.evidence_refs]) {
@@ -53,12 +55,32 @@ describe("App", () => {
     expect(screen.queryByRole("button", { name: /approve|replay|run review/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Back to case queue" }));
-    expect(await screen.findByRole("button", { name: "Explore sample" })).toHaveFocus();
+    expect(await screen.findByRole("button", { name: "Explore sample for case-002" })).toHaveFocus();
     expect(mockFetch.mock.calls).toEqual([
       ["http://localhost:8000/cases"],
       ["http://localhost:8000/demo-fallback/case-002"],
       ["http://localhost:8000/cases"],
     ]);
+  });
+
+  it.each(["case-001", "case-003"])("opens the %s fragment locally and restores its queue control", async id => {
+    window.history.replaceState(null, "", `/#${id}`);
+    mockFetch.mockResolvedValue(okResponse([{ case_id: id }]));
+    render(<App />);
+    expect(await screen.findByRole("button", { name: "Read source documents" })).toBeVisible();
+    expect(mockFetch).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Back to case queue" }));
+    expect(await screen.findByRole("button", { name: `Explore sample for ${id}` })).toHaveFocus();
+    expect(window.location.hash).toBe("");
+    expect(mockFetch.mock.calls).toEqual([["http://localhost:8000/cases"]]);
+  });
+
+  it.each(["#case-004", "#/runs/demo", "#case-002?run=true"])("opens the queue for unrecognized fragment %s", async hash => {
+    window.history.replaceState(null, "", "/" + hash);
+    mockFetch.mockResolvedValue(okResponse([]));
+    render(<App />);
+    expect(await screen.findByText(/No cases available/)).toBeVisible();
+    expect(mockFetch.mock.calls).toEqual([["http://localhost:8000/cases"]]);
   });
 
   it("renders CaseListPage by default", async () => {
