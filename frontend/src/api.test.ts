@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
   ApiError,
   getCases,
+  getPublicPreview,
   getSavedSample,
   getReplay,
   getRun,
@@ -9,7 +10,11 @@ import {
   postRun,
   resolveApiBase,
 } from "./api";
-import type { CaseListItem } from "./types";
+import payerMock from "../../data/cases/case-001/mock_run.json?raw";
+import escalatedMock from "../../data/cases/case-003/mock_run.json?raw";
+import payerFixture from "./case-001.preview.json?raw";
+import escalatedFixture from "./case-003.preview.json?raw";
+import type { CaseListItem, EvidenceRef, RunStatus } from "./types";
 import sampleJson from "../../data/cases/case-002/saved_demo_run.json?raw";
 
 const savedSample = JSON.parse(sampleJson);
@@ -299,5 +304,145 @@ describe("error edge cases", () => {
     const apiError = error as ApiError;
     expect(apiError.status).toBe(500);
     expect(apiError.detail).toBeNull();
+  });
+});
+
+describe("bundled public previews", () => {
+  const fixtures = [
+    ["case-001", payerMock, payerFixture],
+    ["case-003", escalatedMock, escalatedFixture],
+  ] as const;
+
+  it.each(fixtures)("projects exactly the approved %s fields and citations", async (id, raw, fixture) => {
+    const mock: RunStatus = JSON.parse(raw);
+    const facts = mock.facts!;
+    const findings = mock.findings!;
+    const refs = (values: EvidenceRef[]) => values.map(({ doc_id, quote }) => ({ doc_id, quote }));
+    const expected = {
+      case_id: mock.case_id, facility_id: mock.facility_id, status: mock.status,
+      documents: mock.documents.map(({ doc_id, type, text }) => ({ doc_id, type, text })),
+      retrieved_policy_sections: mock.retrieved_policy_sections,
+      facts: {
+        payer: facts.payer, service_requested: facts.service_requested, denial_reason: facts.denial_reason,
+        required_documents: facts.required_documents, confidence: facts.confidence, evidence_refs: refs(facts.evidence_refs),
+      },
+      findings: {
+        missing_items: findings.missing_items, conflicts: findings.conflicts, appeal_basis: findings.appeal_basis,
+        should_escalate: findings.should_escalate, evidence_refs: refs(findings.evidence_refs),
+      },
+      ...(id === "case-003" ? { recommendation: mock.recommendation } : {}),
+    };
+    expect(JSON.parse(fixture)).toEqual(expected);
+    const sample = await getPublicPreview(id);
+    expect(sample).toEqual(expected);
+    for (const ref of [...sample.facts.evidence_refs, ...sample.findings.evidence_refs]) {
+      expect(ref.quote.trim()).not.toBe("");
+      expect(sample.documents.find(doc => doc.doc_id === ref.doc_id)?.text).toContain(ref.quote);
+    }
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it.each(fixtures)("%s consumes its mocked ?raw fixture without fetching", async (id, _raw, fixture) => {
+    const copy = JSON.parse(fixture);
+    const payer = `Mock fixture control for ${id}`;
+    expect(copy.facts.payer).not.toBe(payer);
+    copy.facts.payer = payer;
+    const path = id === "case-001" ? "./case-001.preview.json?raw" : "./case-003.preview.json?raw";
+    vi.resetModules();
+    vi.doMock(path, () => ({ default: JSON.stringify(copy) }));
+    try {
+      const api = await import("./api");
+      const sample = await api.getPublicPreview(id);
+      expect(sample.case_id).toBe(id);
+      expect(sample.facts.payer).toBe(payer);
+      expect(mockFetch).not.toHaveBeenCalled();
+    } finally {
+      vi.doUnmock(path);
+      vi.resetModules();
+    }
+  });
+
+  it("rejects an unknown ID without deriving a URL", async () => {
+    // @ts-expect-error Exercise the runtime boundary with an invalid case ID.
+    await expect(getPublicPreview("../runs/example")).rejects.toThrow();
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("reviewed public citations", () => {
+  const denial = "Conflicting denial reasons require compliance review before appeal.";
+  const cases = [
+    ["case-001", 2, [
+      ["auth-request", "Physician order dated 04/08/2026 attached."],
+      ["notes", "Physician order signed and attached."],
+    ]],
+    ["case-002", 3, [
+      ["denial-letter", "Authorization denied due to insufficient supporting documentation."],
+      ["notes", "No signed physician order on file as of submission date."],
+      ["notes", "Progress notes last updated 02/10/2026, outside 30-day window."],
+    ]],
+    ["case-003", 3, [
+      ["denial-letter", denial], ["denial-letter", denial],
+      ["notes", "No functional assessment completed since 02/01/2026."],
+    ]],
+  ] as const;
+
+  it.each(cases)("returns the exact %s citations from the named documents", async (id, count, expected) => {
+    if (id === "case-002") mockFetch.mockResolvedValueOnce(okResponse(savedSample));
+    const sample = await getPublicPreview(id);
+    const refs = [...sample.facts.evidence_refs, ...sample.findings.evidence_refs];
+    expect(refs).toHaveLength(count);
+    expect(refs.map(ref => [ref.doc_id, ref.quote])).toEqual(expected);
+    for (const [docId, quote] of expected) {
+      expect(sample.documents.find(doc => doc.doc_id === docId)?.text).toContain(quote);
+    }
+    expect(mockFetch.mock.calls).toEqual(id === "case-002" ? [["http://localhost:8000/demo-fallback/case-002"]] : []);
+  });
+});
+
+describe("corrupt bundled previews", () => {
+  type Copy = {
+    case_id: string;
+    recommendation?: unknown;
+    documents: RunStatus["documents"];
+    facts: { evidence_refs: Partial<EvidenceRef>[] };
+    findings: { evidence_refs: Partial<EvidenceRef>[] };
+  };
+  const mutations: ["case-001" | "case-003", string, (copy: Copy) => void][] = [
+    ["case-001", "mismatched ID", c => { c.case_id = "case-003"; }],
+    ["case-001", "unexpected recommendation", c => { c.recommendation = savedSample.recommendation; }],
+    ["case-001", "unexpected null recommendation", c => { c.recommendation = null; }],
+    ["case-003", "non-null recommendation", c => { c.recommendation = savedSample.recommendation; }],
+    ["case-001", "blank quote", c => { c.findings.evidence_refs[0].quote = "  "; }],
+    ["case-001", "shorter verbatim substring", c => { c.facts.evidence_refs[0].quote = "Physician order dated 04/08/2026"; }],
+    ["case-003", "cited quote absent from notes", c => { c.documents.find(d => d.doc_id === "notes")!.text = "No assessment date supplied."; }],
+    ["case-003", "missing referenced document", c => { c.documents = c.documents.filter(d => d.doc_id !== "notes"); }],
+    ["case-001", "missing ID on reference", c => { delete c.facts.evidence_refs[0].doc_id; }],
+    ["case-003", "unknown document ID", c => { c.findings.evidence_refs[1].doc_id = "other-notes"; }],
+    ["case-001", "wrong existing document", c => { c.facts.evidence_refs[0].doc_id = "notes"; }],
+    ["case-003", "foreign reference and matching foreign text", c => {
+      const foreign = savedSample.facts.evidence_refs[0];
+      c.facts.evidence_refs[0] = { ...foreign };
+      c.documents.find(d => d.doc_id === foreign.doc_id)!.text += " " + foreign.quote;
+    }],
+    ["case-001", "omitted citation", c => { c.findings.evidence_refs.pop(); }],
+    ["case-003", "extra citation", c => { c.facts.evidence_refs.push(c.facts.evidence_refs[0]); }],
+  ];
+
+  it.each(mutations)("%s rejects %s before any fetch", async (id, _reason, mutate) => {
+    const payer = id === "case-001";
+    const copy: Copy = JSON.parse(payer ? payerFixture : escalatedFixture);
+    mutate(copy);
+    const path = payer ? "./case-001.preview.json?raw" : "./case-003.preview.json?raw";
+    vi.resetModules();
+    vi.doMock(path, () => ({ default: JSON.stringify(copy) }));
+    try {
+      const api = await import("./api");
+      await expect(api.getPublicPreview(id)).rejects.toThrow("The sample could not be displayed.");
+      expect(mockFetch).not.toHaveBeenCalled();
+    } finally {
+      vi.doUnmock(path);
+      vi.resetModules();
+    }
   });
 });

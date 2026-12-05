@@ -54,6 +54,13 @@ describe("GapAnalysisTable", () => {
     expect(screen.getByText("Missing")).toBeInTheDocument();
   });
 
+  it("keeps missing requirements visible and withholds a positive timing judgment", () => {
+    render(<GapAnalysisTable timingUnverified facts={baseFacts} findings={baseFindings} onEvidenceClick={() => {}} />);
+    expect(screen.getByText("Missing")).toBeVisible();
+    expect(screen.getByText("Timing not established")).toBeVisible();
+    expect(screen.queryByText("Present")).not.toBeInTheDocument();
+  });
+
   it("shows conflicts when present", () => {
     const findings = { ...baseFindings, conflicts: ["Conflicting info about dates"] };
     render(

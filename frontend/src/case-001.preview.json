@@ -1,0 +1,54 @@
+{
+  "case_id": "case-001",
+  "facility_id": "facility-a",
+  "status": "approval_requested",
+  "documents": [
+    {
+      "doc_id": "denial-letter",
+      "type": "denial_letter",
+      "text": "Authorization approved. All required documentation received and verified."
+    },
+    {
+      "doc_id": "auth-request",
+      "type": "auth_request",
+      "text": "Requesting approval for two skilled nursing follow-up visits. Physician order dated 04/08/2026 attached. Progress notes from 04/07/2026 included."
+    },
+    {
+      "doc_id": "notes",
+      "type": "clinical_notes",
+      "text": "Patient seen 04/07/2026. Progress stable. Physician order signed and attached. Follow-up visits medically necessary per Dr. Chen."
+    }
+  ],
+  "retrieved_policy_sections": [
+    "Required documentation for authorization: Signed physician order within 30 days of service. Progress notes within 30 days of service.",
+    "Approval threshold: all required documents present and dated correctly."
+  ],
+  "facts": {
+    "payer": "Example Health Plan",
+    "service_requested": "Skilled nursing follow-up",
+    "denial_reason": "None — authorization approved",
+    "required_documents": [
+      "signed physician order within 30 days",
+      "progress notes within 30 days"
+    ],
+    "confidence": 0.95,
+    "evidence_refs": [
+      {
+        "doc_id": "auth-request",
+        "quote": "Physician order dated 04/08/2026 attached."
+      }
+    ]
+  },
+  "findings": {
+    "missing_items": [],
+    "conflicts": [],
+    "appeal_basis": null,
+    "should_escalate": false,
+    "evidence_refs": [
+      {
+        "doc_id": "notes",
+        "quote": "Physician order signed and attached."
+      }
+    ]
+  }
+}

@@ -14,6 +14,8 @@ interface Props {
   facilityId: string;
   activeQuote: { doc_id: string; quote: string } | null;
   sample?: boolean;
+  payerAuthorizationLetter?: boolean;
+  onReturnToCitation?: () => void;
 }
 
 type QuoteMatch =
@@ -86,6 +88,8 @@ export default function DocumentPanel({
   facilityId,
   activeQuote,
   sample = false,
+  payerAuthorizationLetter = false,
+  onReturnToCitation,
 }: Props) {
   const noticeRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -98,18 +102,28 @@ export default function DocumentPanel({
   const activeDocument = activeQuote
     ? documents.find((doc) => doc.doc_id === activeQuote.doc_id) ?? null
     : null;
+  function documentMeta(doc: CaseDocument) {
+    if (sample && payerAuthorizationLetter && doc.doc_id === "denial-letter" && doc.type === "denial_letter") {
+      return { title: "Payer authorization letter", description: "The payer approved the requested visits." };
+    }
+    return DOCUMENT_META[doc.type];
+  }
   const activeDocumentMeta = activeDocument
-    ? DOCUMENT_META[activeDocument.type]
+    ? documentMeta(activeDocument)
     : null;
   const activeMatch =
     activeDocument && activeQuote
       ? findQuoteMatch(activeDocument.text, activeQuote.quote, sample)
       : null;
+  const returnButton = sample && onReturnToCitation && (
+    <button type="button" onClick={onReturnToCitation}>Return to citation</button>
+  );
   const policySectionCount = retrievedPolicySections.length;
 
   return (
     <div>
       <WorkbenchSectionHeading
+        className={sample ? "sample-documents-header" : undefined}
         title="Documents"
         description={sample ? "Synthetic source documents with sample policy excerpts." : "Human-readable source packet with linked policy excerpts."}
         sticky
@@ -157,9 +171,11 @@ export default function DocumentPanel({
       ) : null}
       </div>
 
+      {activeQuote && !activeDocument && returnButton}
+
       <div style={workbenchStyles.stack}>
         {documents.map((doc) => {
-          const docMeta = DOCUMENT_META[doc.type];
+          const docMeta = documentMeta(doc);
           const isActive = activeQuote?.doc_id === doc.doc_id;
           const quoteMatch =
             isActive && activeQuote ? findQuoteMatch(doc.text, activeQuote.quote, sample) : null;
@@ -222,6 +238,7 @@ export default function DocumentPanel({
               >
                 {isActive && quoteMatch ? highlightText(doc.text, quoteMatch) : doc.text}
               </div>
+              {isActive && returnButton}
             </section>
           );
         })}

@@ -4,7 +4,7 @@ Instructions for coding assistants and contributors inspecting this **curated pu
 
 ## What this project is
 
-FastAPI/Pydantic backend, React/TypeScript/Vite frontend, local JSONL event log, three fictional case packets and two fictional policy packs. The default public UI is a read-only saved case-002 example. It does not run a model, approve a case or replay persisted history. The optional operator workflow has different privileges and is not authorized by this document.
+FastAPI/Pydantic backend, React/TypeScript/Vite frontend, local JSONL event log, three fictional case packets and two fictional policy packs. The default public UI offers three read-only fictional cases with authored evidence challenges. It does not run a model, approve a case or replay persisted history. The optional operator workflow has different privileges and is not authorized by this document.
 
 Start with [README.md](README.md), [architecture](docs/architecture.md), [data lineage](docs/data-lineage.md) and [production boundaries](docs/production-readiness.md). This source may be published before the hosted frontend release; verify hosted claims separately.
 
@@ -17,7 +17,7 @@ Start with [README.md](README.md), [architecture](docs/architecture.md), [data l
 - `backend/app/event_store.py`: append-only JSONL, per-run advisory file locks and durability outcome classes.
 - `backend/app/replay.py`: read-only projection from event history.
 - `backend/app/state.py`: single-process in-memory run cache, not `FastAPI.app.state`.
-- `frontend/src/pages/SyntheticPreviewPage.tsx`: read-only case-002 UI.
+- `frontend/src/pages/SyntheticPreviewPage.tsx`: three-case preview and challenge state.
 - `frontend/src/components/DocumentPanel.tsx`: sample exact quote matching; operator fallback is separate.
 - `frontend/check-public-build.ts`: rejects operator flags in public production builds.
 - `data/cases/`, `data/policies/`: intentionally synthetic examples.
@@ -25,7 +25,7 @@ Start with [README.md](README.md), [architecture](docs/architecture.md), [data l
 ## Invariants to preserve
 
 1. **No real patient data.** Never add PHI, live credentials, secret files, local run histories, or private infrastructure details.
-2. **Sample is not replay.** The saved snapshot and its nested synthetic events are display fixtures. The browser receives the full snapshot; a UI projection is not server-side redaction.
+2. **Sample is not replay.** The two bundled previews and the saved case-002 response are display fixtures. The browser receives the full case-002 snapshot, including its synthetic events. The UI projection provides no server-side redaction.
 3. **Citations in sample mode are exact and nonempty.** Report missing quotes rather than inventing or silently normalizing evidence. A located quote does not prove the related inference.
 4. **Suggestions are not approvals.** Escalation suppresses drafting and prohibits approval server-side. A user-supplied reviewer label does not authenticate identity.
 5. **Approval identity matters.** The same idempotency key and identical request may retrieve the original result; conflicting requests must not append additional approval events.
@@ -36,6 +36,8 @@ Start with [README.md](README.md), [architecture](docs/architecture.md), [data l
 10. **Frontend mode is not access control.** The public production build excludes `VITE_OPERATOR_UI`, but direct FastAPI authorization is absent. An illustrative Caddy fixture or an earlier routing inspection is not a deployment permission.
 11. **Preserve the small UI router and data mappings.** `App.tsx` uses a `View` union; Vite uses `strictPort`; case document types must match the explicit backend mapping and `frontend/src/types.ts`.
 12. **Do not infer permissions from a test PASS.** The provider-free browser harness owns its loopback children and blocks requests outside its allowlist. Never point it at a deployed backend.
+
+13. Verify the loaded packet before grading an authored challenge. Unavailable verification offers no judgment. Keep the altered quotation ungraded and the original source inspectable.
 
 ## Verification lanes
 

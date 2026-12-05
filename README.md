@@ -1,82 +1,37 @@
 # Denial Review Workbench
 
-**Trace a proposed decision back to its evidence.**
+Trace a proposed response to an insurance denial back to the words in the case file. Open one of three fictional cases, inspect a finding, then judge what its source actually establishes.
 
-Denial Review Workbench is a synthetic-data prototype for reviewing an insurance authorization denial. It places the denial letter, authorization request and clinical notes beside extracted facts, missing documentation and a proposed next action, so that a recommendation can be inspected before a person accepts it.
+[Run the examples locally](docs/quickstart.md) · [Engineering case study](docs/CASE_STUDY.md) · [Architecture](docs/architecture.md) · [Verification](docs/verification.md)
 
-**[Run the saved example locally](docs/quickstart.md)** · **[Explore the architecture](docs/architecture.md)** · **[Read the engineering case study](docs/CASE_STUDY.md)** · **[See verification evidence](docs/verification.md)**
+![Case 002 shows the claim that the notes meet a 30-day window, the original sentence saying “outside,” and feedback explaining the contradiction.](docs/screenshots/public-case-002-source-evidence-desktop.png)
 
-![A fictional case review with a highlighted source quotation, extracted facts, missing documentation, and an example next action.](docs/screenshots/public-case-002-source-evidence-desktop.png)
+*Local Chromium capture, December 2, 2026. The three-case frontend ran against an isolated backend using the checked-in fictional data.*
 
-*Case 002 in a local production-mode frontend build, rendered with an in-memory synthetic API fixture. This is an actual browser screenshot, not a capture of the hosted site.*
+## Follow a case
 
-## Follow the evidence
-
-The included case queue contains three fictional scenarios. Only **case-002** has a saved, read-only preview.
-
-1. Open **Explore sample** on case-002, a denial for missing supporting documentation.
-2. Inspect three source documents alongside extracted facts and two missing-document findings.
-3. Select an evidence citation to focus its document and highlight the matching words. Read the proposed request for missing documents alongside its rationale.
-
-In sample mode, a citation must match a nonempty quotation exactly. If it cannot be found, the interface reports the absence rather than highlighting a substitute. A highlighted quotation makes a claim easier to inspect; it does not establish that the conclusion is correct.
-
-![A case queue with three fictional scenarios and one available saved preview.](docs/screenshots/public-synthetic-queue-desktop.png)
-
-*The case queue in the same local build. Case-001 and case-003 are listed but have no saved preview.*
-
-**What this demonstrates:** document-to-finding traceability and a reviewable example action. It does **not** execute a model, approve a case, or replay a persisted audit log. The displayed **86% confidence** belongs to the fixture; it is not measured or calibrated accuracy. [See the synthetic data lineage](docs/data-lineage.md).
-
-## Architecture: preview and operator workflow
-
-The default preview reads a saved synthetic snapshot. A separate, optional **local operator workflow** implements model-assisted analysis, conditional drafting, human approval, and reconstruction from recorded events.
-
-```mermaid
-flowchart LR
-    A["Fictional case packet"] --> B["Saved case-002 snapshot"]
-    B --> C["Read-only evidence inspection"]
-    D["Optional local operator run"] --> E["Extract facts, retrieve policy, analyze gaps"]
-    E --> F{"Escalate?"}
-    F -->|Yes| G["No draft or approval"]
-    F -->|No| H["Draft pending human review"]
-    H --> I["Human-approved final text"]
-    D -.-> J[("Append-only JSONL events")]
-    I --> J
-    J --> K["Read-only replay"]
-```
-
-The application uses **FastAPI/Pydantic**, **React/TypeScript/Vite**, and local **JSONL** event storage. The optional pipeline retrieves policy passages by keywords, not embeddings or an authoritative payer-policy service. It can invoke a model provider; the default preview never does.
-
-### Engineering decisions worth examining
-
-| Design concern | Implementation and tests |
+| Case | What the packet establishes |
 | --- | --- |
-| Inspect each claim against source text | [Document panel](frontend/src/components/DocumentPanel.tsx) · [panel tests](frontend/src/components/DocumentPanel.test.tsx) · [preview tests](frontend/src/pages/SyntheticPreviewPage.test.tsx) |
-| Keep draft suggestions separate from approval | [Pipeline](backend/app/pipeline.py) · [approval guards](backend/app/approval.py) |
-| Make approval retries idempotent and reject conflicting requests | [Approval logic](backend/app/approval.py) · [regression tests](backend/tests/test_approval.py) |
-| Handle concurrent writes and uncertain persistence outcomes | [Locked event store](backend/app/event_store.py) · [persistence tests](backend/tests/test_approval.py) · [route tests](backend/tests/test_routes.py) |
-| Reconstruct recorded runs without another model call | [Read-only replay](backend/app/replay.py) · [replay tests](backend/tests/test_replay.py) |
-| Keep privileged controls out of the public frontend build | [Build guard](frontend/check-public-build.ts) · [guard tests](frontend/src/test/publicBuild.test.ts) |
+| 001 · Payer authorization | The letter records authorization. Human workbench review is pending. The order is dated, but the requested service date is absent, so the 30-day interval cannot be verified. |
+| 002 · Missing documentation | No signed physician order was on file at submission. The notes say they were last updated on 02/10/2026, outside the 30-day window. The example proposes asking for the signed order and more recent notes. |
+| 003 · Escalation | The denial gives conflicting reasons and a required assessment is overdue. The letter and sample policy call for compliance review. The saved case has no appeal draft. |
 
-See the [engineering case study](docs/CASE_STUDY.md) for the design choices, failure paths, and their limitations.
+Choose **Explore sample** on case 002, then **Try evidence challenge**. Does the packet support the claim that the notes meet the 30-day window? Choose **Supported**, **Contradicted** or **Not established**. **Inspect authentic source** takes you to the exact sentence. **Return to citation** brings you back to the control you used.
 
-## Run and verify
+Each case has one authored judgment. If the browser cannot verify the loaded packet, the exercise offers no judgment. Case 002 also offers an ungraded quotation with one word changed. Choose **Inspect original wording** to compare it with the notes. Answering adds no application request after the sample loads.
 
-The [local sample quickstart](docs/quickstart.md) describes the prerequisites and two loopback-only development processes. It uses the checked-in fictional case data and requires no provider API key. The repository also includes backend tests, frontend component tests, TypeScript checking, a guarded public build, a constrained browser smoke test, and a GitHub Actions workflow.
+![At phone width, case 003 explains the conflicting denial reasons, the overdue assessment and why no appeal draft was generated.](docs/screenshots/public-case-003-escalation-mobile.png)
 
-Evidence, with the date of each check:
+*Case 003 on a 390-pixel-wide local Chromium viewport, December 2, 2026.*
 
-- **GitHub CI for this repository (November 17):** [run 44128792850](https://github.com/yuan-cloud/denial-review-workbench-reference/actions/runs/44128792850) ran the checked-in workflow on this repository's first commit, `97a5c3f`, after a push to `main`. All five jobs completed successfully. This records that those jobs ran and passed on that commit; it does not cover the hosted site or the limits listed below.
-- **Earlier GitHub CI (November 11):** before this repository existed, the same workflow ran in a separate, non-public repository on a predecessor snapshot of this source, and all five jobs passed, including a Chromium run of the walkthrough above against a local backend at desktop and mobile widths. The first commit here differs from that snapshot only in Markdown documentation. That run did not execute in this repository and cannot be linked; the test counts in the [verification records](docs/verification.md) come from it.
-- **Local quickstart check (November 13):** on one Linux machine, both development servers started on loopback, the documented GET routes responded, and a headless Chromium walkthrough of case-002 passed at desktop and mobile widths. The check reused dependencies that were already installed and ran the backend on port 18000 instead of the documented 8000. A fresh installation and the exact port-8000 commands were not tested.
-- **Screenshots on this page:** captured from a local production-mode build with an in-memory fixture. They are not images of the hosted site.
-- **Hosted site:** `workbench.yuanliu.dev` has **not** been verified to serve the frontend in this repository. A hosted release requires its own signed-out browser verification.
+## Preview and operator workflow
 
-[Verification records](docs/verification.md) list each result and what it does not establish.
+The default preview uses saved fictional data and requires no provider key. Cases 001 and 003 ship with the frontend. Case 002 loads a saved snapshot from the backend. Its displayed 86% confidence is a fixture value with no measured or calibrated accuracy behind it.
 
-## Boundaries
+The optional local operator workflow uses FastAPI, React and a local JSONL event log. It can call a model to extract facts, analyze gaps and conditionally draft a next step. A human can edit the final draft text before approval. The server validates the pending history under a lock and refuses approval after escalation. Replay reconstructs a view from recorded events without calling the model or appending events.
 
-All case packets, policies, and saved results are fictional. This is **not a clinical decision tool** and must not be used with real patient information. The backend has no user authentication or authorization, including when only the read-only preview is in use; a frontend mode flag is not access control. Keep it on loopback. Local event logs are not tamper-evident, and no backup or recovery process has been proven. See [production boundaries](docs/production-readiness.md).
+Use fictional material only and keep the unauthenticated backend on loopback. The reviewer name is caller-supplied. This prototype has no clinical validation. The [data lineage](docs/data-lineage.md) and [production boundaries](docs/production-readiness.md) explain the limits.
 
 ## License
 
-No open-source or reuse license has been granted for this source. It is available on GitHub for inspection; redistribution or derivative use requires separate permission. Direct permission requests to the repository maintainer. Third-party dependencies remain subject to their own licenses.
+No open-source or reuse license has been granted for this source. Redistribution or derivative use requires separate permission from the maintainer. Third-party dependencies retain their own licenses.

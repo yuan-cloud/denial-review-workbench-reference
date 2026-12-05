@@ -1,4 +1,4 @@
-import type { CaseFacts, CaseFindings } from "../types";
+import type { CaseDocument, CaseFacts, CaseFindings } from "../types";
 import {
   formatDocumentLabel,
   palette,
@@ -8,12 +8,17 @@ import {
 } from "../ui/workbench";
 
 interface Props {
+  sample?: boolean;
+  timingUnverified?: boolean;
+  clinicalNotes?: CaseDocument;
+  notesByRequirement?: ReadonlyMap<string, string>;
   facts: CaseFacts | null;
   findings: CaseFindings | null;
+  onCitationOrigin?: (button: HTMLButtonElement) => void;
   onEvidenceClick: (docId: string, quote: string) => void;
 }
 
-export default function GapAnalysisTable({ facts, findings, onEvidenceClick }: Props) {
+export default function GapAnalysisTable({ sample = false, facts, findings, onEvidenceClick, onCitationOrigin, clinicalNotes, notesByRequirement, timingUnverified = false }: Props) {
   if (!facts || !findings) {
     return (
       <div style={{ marginBottom: 20 }}>
@@ -28,12 +33,49 @@ export default function GapAnalysisTable({ facts, findings, onEvidenceClick }: P
     );
   }
 
+  const citations = findings.evidence_refs.map((ref, i) => (
+    <button
+      key={i}
+      className={sample ? "sample-citation" : undefined}
+      onClick={(event) => {
+        onCitationOrigin?.(event.currentTarget);
+        onEvidenceClick(ref.doc_id, ref.quote);
+      }}
+      style={sample ? undefined : {
+        display: "block",
+        width: "100%",
+        textAlign: "left",
+        background: "none",
+        border: "none",
+        padding: "4px 0",
+        fontSize: 12,
+        lineHeight: 1.45,
+        color: palette.textMuted,
+        cursor: "pointer",
+      }}
+    >
+      <span className={sample ? "sample-source-label" : undefined}
+        style={sample ? undefined : { color: palette.link, fontWeight: 500 }}>
+        [{formatDocumentLabel(ref.doc_id)}]
+      </span>{" "}
+      <span>&ldquo;{ref.quote}&rdquo;</span>
+    </button>
+  ));
+
   const rows = facts.required_documents.map((req) => {
     const isMissing = findings.missing_items.some(
       (m) => m.toLowerCase() === req.toLowerCase()
     );
-    return { requirement: req, present: !isMissing };
+    const quote = notesByRequirement?.get(req);
+    const citationIndex = isMissing && quote && clinicalNotes
+      ? findings.evidence_refs.findIndex(ref =>
+          ref.doc_id === clinicalNotes.doc_id && ref.quote === quote && clinicalNotes.text.includes(ref.quote))
+      : -1;
+    return { requirement: req, present: !isMissing, citationIndex };
   });
+  const claims = rows.map(row => row.citationIndex);
+  const assigned = new Set(claims.filter(i => i >= 0 && claims.indexOf(i) === claims.lastIndexOf(i)));
+  const remainingCitations = citations.filter((_, i) => !assigned.has(i));
 
   return (
     <div style={{ marginBottom: 20 }}>
@@ -63,16 +105,24 @@ export default function GapAnalysisTable({ facts, findings, onEvidenceClick }: P
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
-              <tr key={row.requirement}>
-                <td style={workbenchStyles.denseTableCell}>{row.requirement}</td>
+            {rows.map((row, i) => (
+              <tr key={`${row.requirement}:${i}`}>
+                <td style={workbenchStyles.denseTableCell}>
+                  <span>{row.requirement}</span>
+                  {assigned.has(row.citationIndex) && citations[row.citationIndex]}
+                  {sample && timingUnverified && row.requirement === "progress notes within 30 days" &&
+                    !findings.evidence_refs.some(ref => /progress notes/i.test(ref.quote)) &&
+                    <p className="sample-no-citation">No citation recorded for this progress-notes requirement.</p>}
+                </td>
                 <td
                   style={{
                     ...workbenchStyles.denseTableCell,
                     textAlign: "center",
                   }}
                 >
-                  {row.present ? (
+                  {row.present && timingUnverified ? (
+                    <span>Timing not established</span>
+                  ) : row.present ? (
                     <span style={{ color: palette.success, fontWeight: 600 }}>Present</span>
                   ) : (
                     <span style={{ color: palette.danger, fontWeight: 600 }}>Missing</span>
@@ -146,33 +196,13 @@ export default function GapAnalysisTable({ facts, findings, onEvidenceClick }: P
         </div>
       )}
 
-      {findings.evidence_refs.length > 0 && (
-        <div style={{ marginTop: 8 }}>
-          <div style={{ ...workbenchStyles.label, marginBottom: 4 }}>Evidence</div>
+      {remainingCitations.length > 0 && (
+        <div style={{ marginTop: 8 }} role={sample || notesByRequirement ? "group" : undefined}
+          aria-label={sample || notesByRequirement ? "Gap analysis evidence" : undefined}>
+          <div className={sample ? "sample-evidence-label" : undefined}
+            style={sample ? undefined : { ...workbenchStyles.label, marginBottom: 4 }}>{sample ? "Evidence for gap analysis" : "Evidence"}</div>
           <div style={{ display: "grid", gap: 2 }}>
-            {findings.evidence_refs.map((ref, i) => (
-              <button
-                key={i}
-                onClick={() => onEvidenceClick(ref.doc_id, ref.quote)}
-                style={{
-                  display: "block",
-                  width: "100%",
-                  textAlign: "left",
-                  background: "none",
-                  border: "none",
-                  padding: "4px 0",
-                  fontSize: 12,
-                  lineHeight: 1.45,
-                  color: palette.textMuted,
-                  cursor: "pointer",
-                }}
-              >
-                <span style={{ color: palette.link, fontWeight: 500 }}>
-                  [{formatDocumentLabel(ref.doc_id)}]
-                </span>{" "}
-                <span>&ldquo;{ref.quote}&rdquo;</span>
-              </button>
-            ))}
+            {remainingCitations}
           </div>
         </div>
       )}

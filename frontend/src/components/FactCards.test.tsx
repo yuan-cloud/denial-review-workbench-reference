@@ -23,6 +23,9 @@ describe("FactCards", () => {
     render(<FactCards facts={baseFacts} onEvidenceClick={() => {}}
       sampleDescription="Structured facts from this synthetic sample." />);
     expect(screen.getByText("Structured facts from this synthetic sample.")).toBeInTheDocument();
+    expect(screen.getByText("85%")).toBeVisible();
+    expect(screen.getByText("Confidence is a precomputed sample value, not measured accuracy.")).toBeVisible();
+    expect(screen.queryByText("High")).not.toBeInTheDocument();
     expect(screen.queryByText(/first model pass/)).not.toBeInTheDocument();
   });
 
