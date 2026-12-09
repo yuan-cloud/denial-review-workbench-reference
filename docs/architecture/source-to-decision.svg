@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="472" height="187" viewBox="0 0 384 152" role="img" aria-labelledby="title desc">
+  <title id="title">Source passage, cited finding, human decision</title>
+  <desc id="desc">A highlighted passage in a source document is cited by a finding, and a dashed line leads from the finding back to that passage. The finding then goes to a person, who makes the decision.</desc>
+  <rect width="384" height="152" rx="9" fill="#153f39"/>
+  <rect x="38" y="16" width="52" height="70" rx="3" fill="#faf6eb"/>
+  <g fill="#bdb6a1">
+    <rect x="45" y="26" width="38" height="3" rx="1.5"/>
+    <rect x="45" y="35" width="31" height="3" rx="1.5"/>
+    <rect x="45" y="65" width="36" height="3" rx="1.5"/>
+    <rect x="45" y="74" width="25" height="3" rx="1.5"/>
+  </g>
+  <rect x="41" y="44" width="46" height="13" rx="2" fill="#e7ce85"/>
+  <rect x="45" y="49" width="37" height="3" rx="1.5" fill="#153f39"/>
+  <path d="M89 50.5 L148 50.5 M142 45.5 L148 50.5 L142 55.5" fill="none" stroke="#e7ce85" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="150" y="26" width="80" height="50" rx="4" fill="#faf6eb"/>
+  <rect x="150" y="26" width="8" height="50" rx="4" fill="#3f8f7d"/>
+  <rect x="154" y="26" width="4" height="50" fill="#3f8f7d"/>
+  <rect x="165" y="35" width="56" height="12" rx="2" fill="#e7ce85"/>
+  <rect x="169" y="39.5" width="44" height="3" rx="1.5" fill="#153f39"/>
+  <rect x="165" y="56" width="52" height="3" rx="1.5" fill="#bdb6a1"/>
+  <rect x="165" y="65" width="38" height="3" rx="1.5" fill="#bdb6a1"/>
+  <path d="M190 78 C190 101 64 104 64 94" fill="none" stroke="#e7ce85" stroke-width="2" stroke-dasharray="4 4" stroke-linecap="round"/>
+  <path d="M59 95 L64 89 L69 95" fill="none" stroke="#e7ce85" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M232 50.5 L285 50.5 M279 45.5 L285 50.5 L279 55.5" fill="none" stroke="#faf6eb" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="320" cy="50.5" r="28" fill="#faf6eb"/>
+  <circle cx="320" cy="41" r="8" fill="#153f39"/>
+  <path d="M303 68 C304 57 311 52 320 52 C329 52 336 57 337 68 Z" fill="#153f39"/>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="#fff9e9" text-anchor="middle">
+    <text x="64" y="121">Source</text>
+    <text x="64" y="140">passage</text>
+    <text x="190" y="121">Cited</text>
+    <text x="190" y="140">finding</text>
+    <text x="320" y="121">Human</text>
+    <text x="320" y="140">decision</text>
+  </g>
+</svg>
