@@ -1,7 +1,5 @@
 # Denial Review Workbench
 
-<p align="center"><img src="docs/architecture/source-to-decision.svg" width="472" alt="A highlighted passage in a source document is cited by a finding, and a dashed line leads from the finding back to that passage. The finding then goes to a person, who makes the decision."></p>
-
 **AI can draft. Evidence decides what holds up.**
 
 A fluent answer is not necessarily a supported one. When software helps people review consequential documents, they need to see where a claim came from, recognize when the evidence is insufficient, and keep control of what happens next.
@@ -10,6 +8,10 @@ Denial Review Workbench explores that problem through insurance denial review: s
 
 - [Open the hosted sample](https://workbench.yuanliu.dev/) and choose *Explore sample* on case 002. It is not yet verified to match this source; the walkthroughs below come from local runs.
 - See [what happens when two approvals arrive together](#when-two-approvals-arrive-together).
+
+![The workbench showing fictional case 002. At the top, an evidence challenge asks whether the progress notes meet the sample's 30-day window; the answer chosen, Not established, gets the reply “Reconsider. Contradicted.” Below it, the extracted facts and a gap analysis list two missing items with quoted evidence, beside the source documents, where the Clinical Notes sentence “Progress notes last updated 02/10/2026, outside 30-day window.” is highlighted.](docs/screenshots/public-case-002-source-evidence-desktop.png)
+
+*Fictional case 002, local Chromium capture, December 2, 2026: an evidence challenge above the extracted facts, gap analysis and example draft, with the source documents and the highlighted citation on the right.* [Full-size image](docs/screenshots/public-case-002-source-evidence-desktop.png) · [Screenshot gallery](docs/screenshots/)
 
 ## Would you ask for newer notes?
 
@@ -34,6 +36,8 @@ The citation settles what the notes say, not whether the timing claim is clinica
 [Open all three saved cases locally](docs/quickstart.md). This needs a dependency installation but no model API key.
 
 ## Architecture
+
+<p align="center"><img src="docs/architecture/source-to-decision.svg" width="472" alt="A highlighted passage in a source document is cited by a finding, and a dashed line leads from the finding back to that passage. The finding then goes to a person, who makes the decision."></p>
 
 <p align="center"><img src="docs/architecture/review-paths.svg" width="472" alt="A saved finding leads through its citation to a passage. A new local analysis can flag escalation and block both drafting and approval. Without a flag, the model drafts and a human can edit and approve. A local run logs its events whether or not it escalates."></p>
 
