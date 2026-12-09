@@ -4,11 +4,21 @@ All three fictional cases open without a provider key. The queue loads from the 
 
 ## Prerequisites
 
-Use a POSIX environment, Python 3.13, Bun and Node.js with the [Python requirements](../requirements.txt) and [frontend packages](../frontend/package.json) already installed. The backend imports `fcntl` at startup and does not support native Windows Python as written.
+Use a POSIX environment with Python 3.13, Bun and Node.js. Bun installs the frontend packages and runs their scripts. Keep Node.js on the path as well: in the November 13 check the frontend tests passed with Node.js 24.16.0, while with Bun's `node` shim first on the path one timing-sensitive test timed out. The backend imports `fcntl` at startup and does not support native Windows Python as written.
 
-The two commands below were checked on November 13, 2026, on Linux with Python 3.13.7 and Bun 1.3.14, with two differences from this page: the backend ran on port 18000 instead of 8000, with `VITE_API_BASE` set to match, and the dependencies were already installed. The commands have not been run exactly as written with port 8000, a fresh dependency installation was not tested, and this page does not provide installation commands. [Verification](verification.md) records what that check covered and what it did not. Dependency installation may require network access. A local run does not establish that the hosted site serves this frontend.
+The two start commands below were checked on November 13, 2026, on Linux with Python 3.13.7 and Bun 1.3.14, with two differences from this page: the backend ran on port 18000 instead of 8000, with `VITE_API_BASE` set to match, and the dependencies were already installed. The commands have not been run exactly as written with port 8000, and the installation commands below have not been tested from a clean checkout. [Verification](verification.md) records what that check covered and what it did not. A local run does not establish that the hosted site serves this frontend.
 
-The commands assume a Python environment at `.venv/` in the repository root. Substitute the path to your environment if needed. Use only synthetic case material and keep credentials out of the repository.
+## Install dependencies
+
+From the repository root, create the Python environment at `.venv/` that the start commands assume, install the [Python requirements](../requirements.txt), then install the [frontend packages](../frontend/package.json) as recorded in the frontend lockfile:
+
+```sh
+python3.13 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+(cd frontend && bun install --frozen-lockfile)
+```
+
+Installation needs network access to the Python and npm package registries. The Python requirements set minimum versions only, so pip installs the newest compatible releases, which may differ from the versions used in earlier checks. The root `package.json` lists only the Playwright test runner used in CI, which the sample does not need. If you use an existing environment instead, substitute its path for `.venv/` in the commands below. Use only synthetic case material and keep credentials out of the repository.
 
 ## Start the read-only demonstration
 

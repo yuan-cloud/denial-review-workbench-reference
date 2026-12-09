@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="472" height="799" viewBox="0 0 384 650" role="img" aria-labelledby="title desc">
+  <title id="title">Two requests, one recorded approval (conceptual illustration)</title>
+  <desc id="desc">Conceptual illustration, not a captured trace. Requests A and B both try to approve the same pending run. The run-log lock admits one at a time, in either order. Whichever holds it first checks that the run is pending, appends one approval, syncs the log and its folder, and returns 200. The other then rereads the history and finds that approval. Compared with the recorded approval: the same key and the same request return it with 200 and write nothing new; a different key gets 409 because the run is already approved; the same key with a changed request gets 409 because that key was used for a different request. The log holds exactly one approval.</desc>
+  <rect width="384" height="650" rx="9" fill="#faf6eb"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#243733">
+    <path d="M0 9 Q0 0 9 0 L375 0 Q384 0 384 9 L384 76 L0 76 Z" fill="#153f39"/>
+    <g font-family="Georgia, serif" font-size="23" fill="#fff9e9">
+      <text x="16" y="32">Two requests.</text>
+      <text x="16" y="62">One recorded approval.</text>
+    </g>
+    <text x="16" y="100" font-size="15" fill="#52665f">Conceptual illustration, not a captured trace</text>
+    <rect x="16" y="114" width="168" height="50" rx="5" fill="#dcebe2"/>
+    <rect x="200" y="114" width="168" height="50" rx="5" fill="#dcebe2"/>
+    <g font-size="16">
+      <text x="28" y="135" font-weight="bold" fill="#174b42">Request A</text>
+      <text x="28" y="155">Approve the run</text>
+      <text x="212" y="135" font-weight="bold" fill="#174b42">Request B</text>
+      <text x="212" y="155">Approve the run</text>
+    </g>
+    <path d="M100 164 L100 176 L192 176 L192 186 M284 164 L284 176 L192 176 M187 181 L192 187 L197 181" fill="none" stroke="#52665f" stroke-width="2" stroke-linejoin="round"/>
+    <rect x="16" y="190" width="352" height="54" rx="5" fill="#153f39"/>
+    <path d="M33 211 L33 206 A7 7 0 0 1 47 206 L47 211" fill="none" stroke="#e7ce85" stroke-width="2.5"/>
+    <rect x="29" y="211" width="22" height="17" rx="2" fill="#e7ce85"/>
+    <circle cx="40" cy="219" r="2.5" fill="#153f39"/>
+    <g fill="#fff9e9" font-size="16">
+      <text x="62" y="212" font-weight="bold">Run-log lock</text>
+      <text x="62" y="234">One at a time, in either order</text>
+    </g>
+    <text x="16" y="274" font-size="16" font-weight="bold" fill="#174b42">First to hold the lock, A or B</text>
+    <path d="M26 290 L26 336" fill="none" stroke="#52665f" stroke-width="2"/>
+    <g fill="#23645a" stroke="#faf6eb" stroke-width="2">
+      <circle cx="26" cy="290" r="4.5"/><circle cx="26" cy="313" r="4.5"/><circle cx="26" cy="336" r="4.5"/>
+    </g>
+    <g font-size="16">
+      <text x="41" y="296">Checks that the run is pending</text>
+      <text x="41" y="319">Appends one approval</text>
+      <text x="41" y="342">Syncs the log and its folder</text>
+    </g>
+    <rect x="16" y="356" width="212" height="28" rx="5" fill="#153f39"/>
+    <text x="26" y="375" font-size="16" font-weight="bold" fill="#fff9e9">200: approval recorded</text>
+    <text x="16" y="416" font-size="16" font-weight="bold" fill="#174b42">The other, after the lock opens</text>
+    <text x="16" y="439" font-size="16">Rereads the history and finds that</text>
+    <text x="16" y="459" font-size="16">approval. Compared with it:</text>
+    <g font-size="16">
+      <rect x="16" y="470" width="352" height="44" rx="5" fill="#dcebe2"/>
+      <text x="26" y="488" font-weight="bold" fill="#174b42">Same key, same request</text>
+      <text x="26" y="507">200: returns it; no new write</text>
+      <rect x="16" y="520" width="352" height="44" rx="5" fill="#eedccf"/>
+      <text x="26" y="538" font-weight="bold" fill="#67382e">Different key</text>
+      <text x="26" y="557">409: run already approved</text>
+      <rect x="16" y="570" width="352" height="44" rx="5" fill="#eedccf"/>
+      <text x="26" y="588" font-weight="bold" fill="#67382e">Same key, changed request</text>
+      <text x="26" y="607">409: key used for a different request</text>
+    </g>
+    <text x="16" y="638" font-size="16" font-weight="bold">The log holds exactly one approval</text>
+  </g>
+</svg>
