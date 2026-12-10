@@ -8,7 +8,7 @@ Denial Review Workbench supports that work with source-linked findings, complian
 
 [Hosted sample](https://workbench.yuanliu.dev/) · [Run locally](docs/quickstart.md) · [Screenshot gallery](docs/screenshots/)
 
-The walkthrough uses a locally tested build. Hosted verification of this version is pending ([verification record](docs/verification.md)).
+In the hosted sample, you can explore three fictional cases in a read-only preview ([hosted verification](docs/verification.md#hosted-sample)). Model-assisted review, approval and replay run only in the [local operator workflow](#architecture). The screenshots and walkthrough below come from local runs.
 
 Engineering deep dive: [When two approvals arrive together](#when-two-approvals-arrive-together).
 
@@ -66,7 +66,7 @@ The three case packets and two example policies were written for this demonstrat
 - **What the browser sees.** The browser receives the full fictional case-002 snapshot, including fields the UI does not show. A build flag hides the operator controls but does not protect the backend routes. The 86% shown for case 002 is a precomputed confidence value whose calibration has not been established, and the workbench has not been clinically validated.
 - **What the public build refuses.** The guarded public build fails if `VITE_OPERATOR_UI` is set at all, even to an empty value. CI runs the guard’s unit tests and the ordinary frontend build, not the guarded build itself. [Build guard](https://github.com/yuan-cloud/denial-review-workbench-reference/blob/9e3ce5aaed54d639cb14a089edfb0e7c51ff06e0/frontend/check-public-build.ts) · [Guard tests](https://github.com/yuan-cloud/denial-review-workbench-reference/blob/9e3ce5aaed54d639cb14a089edfb0e7c51ff06e0/frontend/src/test/publicBuild.test.ts)
 - **Who can act.** The API has no authentication, so keep it on loopback and run one backend worker. The reviewer name is supplied by the caller and is not authenticated. Approval records a local decision and sends nothing to a payer. Anyone with sufficient filesystem access can alter the log. [Production boundaries](docs/production-readiness.md)
-- **The hosted sample.** On November 10, 2026, an inspection of the hosted server’s Caddy configuration found `/runs*` denied in the HTTPS routes examined. This was a configuration check, not runtime verification. [Routing observation](docs/verification.md#additional-source-checks-and-a-dated-routing-observation)
+- **The hosted sample.** It serves the compiled interface with fixed responses for the case list and case 002, and has no Python backend, so there are no model calls, analysis, approval or replay. Dated checks from December 9, 2026, and what they leave unverified, are in the [hosted verification](docs/verification.md#hosted-sample). The [November 10 Caddy observation](docs/verification.md#additional-source-checks-and-a-dated-routing-observation) describes the earlier host.
 
 ## Case 002 in the workbench
 
