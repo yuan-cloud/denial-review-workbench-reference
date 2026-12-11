@@ -6,6 +6,8 @@ import type {
   ReactNode,
 } from "react";
 
+// Typography values written as var(--drw-*, <fallback>) are the operator sizes.
+// Only the public preview stylesheet defines those properties.
 export const palette = {
   page: "#f3f5f8",
   surface: "#ffffff",
@@ -200,13 +202,13 @@ export const workbenchStyles = {
   } satisfies CSSProperties,
   title: {
     margin: "6px 0 0",
-    fontSize: 15,
+    fontSize: "var(--drw-title-size, 15px)",
     fontWeight: 700,
     color: palette.text,
   } satisfies CSSProperties,
   description: {
     margin: "4px 0 0",
-    fontSize: 13,
+    fontSize: "var(--drw-description-size, 13px)",
     lineHeight: 1.45,
     color: palette.textMuted,
   } satisfies CSSProperties,
@@ -232,7 +234,7 @@ export const workbenchStyles = {
     background: palette.surfaceMuted,
   } satisfies CSSProperties,
   fieldValue: {
-    fontSize: 14,
+    fontSize: "var(--drw-value-size, 14px)",
     lineHeight: 1.45,
     color: palette.text,
   } satisfies CSSProperties,
@@ -244,7 +246,7 @@ export const workbenchStyles = {
   denseTable: {
     width: "100%",
     borderCollapse: "collapse",
-    fontSize: 13,
+    fontSize: "var(--drw-table-size, 13px)",
   } satisfies CSSProperties,
   denseTableHead: {
     borderBottom: `1px solid ${palette.borderStrong}`,
@@ -267,7 +269,7 @@ export const workbenchStyles = {
   mono: {
     fontFamily:
       '"SFMono-Regular", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace',
-    fontSize: 12,
+    fontSize: "var(--drw-mono-size, 12px)",
   } satisfies CSSProperties,
   subdued: {
     color: palette.textMuted,
@@ -584,9 +586,9 @@ export function WorkbenchNotice({
       }}
     >
       {title ? (
-        <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>{title}</div>
+        <div style={{ fontSize: "var(--drw-notice-title-size, 12px)", fontWeight: 700, marginBottom: 4 }}>{title}</div>
       ) : null}
-      <div style={{ fontSize: 13, lineHeight: 1.45 }}>{children}</div>
+      <div style={{ fontSize: "var(--drw-notice-size, 13px)", lineHeight: 1.45 }}>{children}</div>
     </div>
   );
 }

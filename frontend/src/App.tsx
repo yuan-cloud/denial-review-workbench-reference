@@ -16,15 +16,24 @@ function publicLocation(): View {
   return isSampleCaseId(id) ? { page: "preview", caseId: id } : { page: "cases" };
 }
 
+// A case-style fragment that names no sample, such as #case-004 or #case-002?run=true.
+// The queue opens as before and says that the link matched nothing.
+function unknownSampleFragment(): boolean {
+  const id = window.location.hash.slice(1);
+  return /^case-\d/i.test(id) && !isSampleCaseId(id);
+}
+
 export default function App() {
   const operatorMode = import.meta.env.VITE_OPERATOR_UI === "true";
 
   const [view, setView] = useState<View>(() => operatorMode ? { page: "cases" } : publicLocation());
+  const [unknownLink, setUnknownLink] = useState(() => !operatorMode && unknownSampleFragment());
 
   useEffect(() => {
     if (operatorMode) return;
     const synchronize = () => {
       const next = publicLocation();
+      setUnknownLink(unknownSampleFragment());
       setView(current => {
         if (next.page === "cases") {
           return current.page === "preview" ? { ...next, restoreSampleFocus: current.caseId } : current;
@@ -42,6 +51,7 @@ export default function App() {
 
   function explore(caseId: SampleCaseId) {
     window.history.pushState({ fromSampleQueue: true }, "", `#${caseId}`);
+    setUnknownLink(false);
     setView({ page: "preview", caseId });
   }
 
@@ -61,6 +71,7 @@ export default function App() {
     return (
       <CaseListPage
         operatorMode={operatorMode}
+        unknownSampleLink={unknownLink}
         restoreSampleFocus={view.page === "cases" ? view.restoreSampleFocus : undefined}
         onExploreSample={explore}
         onSelectCase={(caseId: string, runId: string) => {

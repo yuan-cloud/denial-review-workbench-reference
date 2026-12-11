@@ -104,8 +104,26 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+// The queue keys its rows and controls by case_id, looks expected_path_type up in a table
+// and renders the other fields as text. Each field it consumes is therefore checked here.
+const CASE_TEXT_FIELDS = ["facility_id", "scenario_title", "expected_path_type", "summary"] as const;
+
+function isCaseListItem(value: unknown): value is CaseListItem {
+  return isRecord(value) && isText(value.case_id) &&
+    CASE_TEXT_FIELDS.every((field) => typeof value[field] === "string");
+}
+
 export async function getCases(): Promise<CaseListItem[]> {
-  return requestJson<CaseListItem[]>("/cases");
+  const payload = await requestJson<unknown>("/cases");
+  // A successful response that is not a list of distinct, well-formed cases (a proxy page
+  // parsed as JSON, an error envelope, an object where text belongs, one case listed twice)
+  // fails here like any other bad response, before it reaches the queue renderer. A path
+  // type the queue does not know is still text, and is shown as written.
+  if (!Array.isArray(payload) || !payload.every(isCaseListItem) ||
+      new Set(payload.map((item) => item.case_id)).size !== payload.length) {
+    throw new Error("The case list response was not in the expected format.");
+  }
+  return payload;
 }
 
 export type SampleCaseId = "case-001" | "case-002" | "case-003";

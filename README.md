@@ -8,13 +8,13 @@ Denial Review Workbench supports that work with source-linked findings, complian
 
 [Hosted sample](https://workbench.yuanliu.dev/) · [Run locally](docs/quickstart.md) · [Screenshot gallery](docs/screenshots/)
 
-In the hosted sample, you can explore three fictional cases in a read-only preview ([hosted verification](docs/verification.md#hosted-sample)). Model-assisted review, approval and replay run only in the [local operator workflow](#architecture). The screenshots and walkthrough below come from local runs.
+In the hosted sample, you can explore three fictional cases in a read-only preview ([hosted verification](docs/verification.md#hosted-sample)). Model-assisted review, approval and replay run only in the [local operator workflow](#architecture). The screenshots below were rendered locally from the public build, not captured from the hosted site.
 
 Engineering deep dive: [When two approvals arrive together](#when-two-approvals-arrive-together).
 
-![The workbench showing fictional case 002. At the top, an evidence challenge asks whether the progress notes meet the sample's 30-day window; the answer chosen, Not established, gets the reply “Reconsider. Contradicted.” Below it, the extracted facts and a gap analysis list two missing items with quoted evidence, beside the source documents, where the Clinical Notes sentence “Progress notes last updated 02/10/2026, outside 30-day window.” is highlighted.](docs/screenshots/public-case-002-source-evidence-desktop.png)
+![The workbench showing fictional case 002. At the top, an evidence challenge asks whether the progress notes meet the sample's 30-day window; the chosen answer, Not established, is marked as different from the recorded judgment, Contradicted, which is shown with its explanation. Below it, the extracted facts and a gap analysis list two missing items with quoted evidence, beside the source documents, where the Clinical Notes sentence “Progress notes last updated 02/10/2026, outside 30-day window.” is highlighted.](docs/screenshots/public-case-002-source-evidence-desktop.png)
 
-*Fictional case 002 in a local run: an evidence challenge above the extracted facts, gap analysis and example draft, with the source documents and the highlighted citation on the right.* [Full-size image](docs/screenshots/public-case-002-source-evidence-desktop.png) · [Screenshot gallery](docs/screenshots/)
+*Fictional case 002, rendered from the public build: an evidence challenge above the extracted facts, gap analysis and example draft, with the source documents and the highlighted citation on the right.* [Full-size image](docs/screenshots/public-case-002-source-evidence-desktop.png) · [Screenshot gallery](docs/screenshots/)
 
 ## Would you ask for newer notes?
 
@@ -34,7 +34,7 @@ Progress notes last updated 02/10/2026, **within** 30-day window.
 
 **Yes.** The [saved draft](data/cases/case-002/saved_demo_run.json#L63-L66) asks for “the most recent progress notes dated within 30 days” and the signed physician order, which the notes say is not on file. The altered quotation could lead a reviewer to miss the need for newer notes.
 
-The citation establishes what the notes say, not whether the claimed interval is correct. The letter asks only for notes “within 30 days”. A [saved policy excerpt](data/cases/case-002/saved_demo_run.json#L24-L27) of unverified origin adds “of service”. The [authorization request](data/cases/case-002/auth-request.md) gives no service date, so the interval cannot be recalculated. The workbench draws the same line: “Quotes locate text; they do not prove clinical truth.”
+The citation establishes what the notes say, not whether the claimed interval is correct. The letter asks only for notes “within 30 days”. A [saved policy excerpt](data/cases/case-002/saved_demo_run.json#L24-L27) of unverified origin adds “of service”. The [authorization request](data/cases/case-002/auth-request.md) gives no service date, so the interval cannot be recalculated. The workbench draws the same line: “A quotation shows what a record says. What a record says is evidence, not proof that it is true.”
 
 Follow the [local quickstart](docs/quickstart.md) to install dependencies and open all three saved cases. No model API key is needed.
 
@@ -70,13 +70,13 @@ The three case packets and two example policies were written for this demonstrat
 
 ## Case 002 in the workbench
 
-*Explore sample* on case 002 opens the saved case. *Try evidence challenge* shows a prewritten claim, “The progress notes meet the sample's 30-day window.” It asks whether the case supports the claim, contradicts it or does not establish it. *Inspect authentic source* moves to Clinical Notes and highlights the cited sentence, and *Return to citation* takes you back to the control you used. The panel also shows the edited sentence from the top of this page and asks whether it matches the source; that comparison is ungraded. [Challenge definitions](https://github.com/yuan-cloud/denial-review-workbench-reference/blob/9e3ce5aaed54d639cb14a089edfb0e7c51ff06e0/frontend/src/evidence-challenges.ts) · [Source and return test](https://github.com/yuan-cloud/denial-review-workbench-reference/blob/9e3ce5aaed54d639cb14a089edfb0e7c51ff06e0/frontend/src/pages/SyntheticPreviewPage.test.tsx#L271-L290)
+*Explore sample* on case 002 opens the saved case. *Try evidence challenge* shows a prewritten claim, “The progress notes meet the sample’s 30-day window.” It asks whether the case supports the claim, contradicts it or does not establish it. *Inspect authentic source* moves to Clinical Notes and highlights the cited sentence, and *Return to citation* takes you back to the control you used. The panel also shows the edited sentence from the top of this page and asks whether it matches the source; that comparison is ungraded. [Challenge definitions](frontend/src/evidence-challenges.ts) · [Source and return test](frontend/src/pages/SyntheticPreviewPage.test.tsx#L386-L409)
 
-![The case 002 evidence challenge: the timing claim, the recorded Clinical Notes sentence saying the notes are outside the window, the chosen answer Not established with the reply “Reconsider. Contradicted.”, and the ungraded altered quotation.](docs/screenshots/public-case-002-evidence-challenge.png)
+![The case 002 evidence challenge: the timing claim, the recorded Clinical Notes sentence saying the notes are outside the window, the chosen answer Not established, marked as different from the recorded judgment Contradicted, with the explanation, and the ungraded altered quotation answered Does not match.](docs/screenshots/public-case-002-evidence-challenge.png)
 
-*The evidence-challenge panel, cropped from the full-page capture at the top of this page.* [Full-page original](docs/screenshots/public-case-002-source-evidence-desktop.png)
+*The evidence-challenge panel, in the same state as the full-page image at the top of this page.* [Full-page original](docs/screenshots/public-case-002-source-evidence-desktop.png)
 
-Selecting *Not established* produces “Reconsider. Contradicted.” The notes explicitly say they are outside the window, so the packet contradicts the claim even though the interval cannot be recalculated. As the app explains, this is “a judgment about the supplied fictional packet, not an independent clinical determination.”
+Selecting *Not established* produces “Your answer: Not established. This differs from the recorded judgment.” The recorded judgment appears only after *Show recorded judgment*: Contradicted, with the explanation. The notes explicitly say they are outside the window, so the packet contradicts the claim even though the interval cannot be recalculated. As the app explains, the judgment “rests on what the fictional record says, not on an independent calculation or clinical determination.”
 
 ## Cases 001 and 003
 

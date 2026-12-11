@@ -27,15 +27,15 @@ const exercises: Record<SampleCaseId, Exercise> = {
   "case-001": {
     caseId: "case-001", claim: "The physician order is within 30 days of the requested service.",
     answer: "Not established",
-    explanation: "The order is dated 04/08/2026, but the requested service date is absent. One date cannot establish the interval. Payer authorization and pending human workbench approval are separate.",
+    explanation: "The order is dated 04/08/2026, but the requested service date is absent. One date cannot establish the interval. The payer authorization letter says “All required documentation received and verified.” It does not mention the physician order, a service date or the 30-day window, so it does not establish this interval either. Payer authorization and pending human workbench approval are separate.",
     policy: windowPolicy, source: "Authorization Request", group: "facts",
     docId: "auth-request", docType: "auth_request", quote: order,
     digest: "6eb1c17d896a255772fa55d15f351a59c49cfca84a4e7d86334fccc990acc696",
   },
   "case-002": {
-    caseId: "case-002", claim: "The progress notes meet the sample's 30-day window.",
+    caseId: "case-002", claim: "The progress notes meet the sample’s 30-day window.",
     answer: "Contradicted",
-    explanation: "The authentic notes explicitly say 02/10/2026 is outside the 30-day window. This is a judgment about the supplied fictional packet, not an independent clinical determination.",
+    explanation: "The clinical notes state that their last update, 02/10/2026, is outside the 30-day window, so the packet contradicts the claim. The packet gives no service date to count from, so the interval cannot be recomputed here. This judgment rests on what the fictional record says, not on an independent calculation or clinical determination.",
     policy: windowPolicy, source: "Clinical Notes", group: "findings",
     docId: "notes", docType: "clinical_notes", quote: notes,
     digest: "8e19ff8d54d0f932ac097b402d7c1f2dd2204e06fb5ea06b584ccfe543ed8a09",
@@ -43,7 +43,7 @@ const exercises: Record<SampleCaseId, Exercise> = {
   "case-003": {
     caseId: "case-003", claim: "This sample requires compliance review before an appeal.",
     answer: "Supported",
-    explanation: "The denial letter and this sample's policy call for compliance review. The sample is escalated and has no generated appeal draft. This does not establish clinical truth.",
+    explanation: "The denial letter states that conflicting denial reasons require compliance review before appeal, and this sample’s policy has a matching rule. The sample is escalated and has no generated appeal draft. Whether the two stated reasons are logically incompatible is a separate question, and it is not judged here.",
     policy: "Conflicting denial reasons: escalate to compliance review before acting.",
     source: "Denial Letter", group: "facts", docId: "denial-letter",
     docType: "denial_letter", quote: compliance,

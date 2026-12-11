@@ -3,11 +3,13 @@ import { ApiError, getPublicPreview, type PublicSample, type SampleCaseId } from
 import type { EvidenceRef } from "../types";
 import EvidenceChallenge from "../components/EvidenceChallenge";
 import { resolveChallenge, verifyChallenge, type VerifiedChallenge } from "../evidence-challenges";
-import DocumentPanel from "../components/DocumentPanel";
+import DocumentPanel, { sampleDocumentHeading } from "../components/DocumentPanel";
 import FactCards from "../components/FactCards";
 import GapAnalysisTable from "../components/GapAnalysisTable";
 import ReadOnlyRecommendation from "../components/ReadOnlyRecommendation";
-import { WorkbenchButton, WorkbenchNotice, WorkbenchPanel, WorkbenchScreen } from "../ui/workbench";
+import { formatDocumentLabel, WorkbenchNotice, WorkbenchPanel, WorkbenchScreen } from "../ui/workbench";
+
+const CHALLENGE_PANEL_ID = "evidence-challenge-panel";
 
 const titles = {
   "case-001": "Case 001: Payer authorization (sample)",
@@ -18,7 +20,7 @@ const titles = {
 const outcomes = {
   "case-001": ["Payer authorization received", "The payer authorized the visits. Human workbench approval is pending. The packet gives order and note dates, but no service date to verify the 30-day window."],
   "case-002": ["Supporting documentation is missing", "Inspect the two missing items and the example next action below."],
-  "case-003": ["Escalated for compliance review", "No appeal draft was generated. This sample’s policy requires compliance review before an appeal when denial reasons conflict. The payer cites both medical necessity and incomplete documentation. The required functional assessment is overdue."],
+  "case-003": ["Escalated for compliance review", "No appeal draft was generated. The denial letter gives two reasons, medical necessity and incomplete documentation, and says conflicting reasons need compliance review before an appeal. This sample’s policy has a matching rule. The clinical notes say the required functional assessment is overdue."],
 };
 
 const case002Notes = new Map([
@@ -42,6 +44,8 @@ function Preview({ caseId, onBack }: Required<Props>) {
   const [activeQuote, setActiveQuote] = useState<EvidenceRef | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const citation = useRef<HTMLButtonElement | null>(null);
+  // Who placed the current highlight. The challenge may clear only its own.
+  const highlightOwner = useRef<"findings" | "challenge" | null>(null);
   const challengeToggle = useRef<HTMLButtonElement>(null);
   const [challengeOpen, setChallengeOpen] = useState(false);
 
@@ -60,8 +64,26 @@ function Preview({ caseId, onBack }: Required<Props>) {
     return () => { current = false; };
   }, [caseId, attempt]);
 
-  const showEvidence = (doc_id: string, quote: string) => setActiveQuote({ doc_id, quote });
+  const showEvidence = (doc_id: string, quote: string) => {
+    highlightOwner.current = "findings";
+    setActiveQuote({ doc_id, quote });
+  };
   const rememberCitation = (button: HTMLButtonElement) => { citation.current = button; };
+  const clearChallengeHighlight = () => {
+    if (highlightOwner.current !== "challenge") return;
+    highlightOwner.current = null;
+    citation.current = null;
+    setActiveQuote(null);
+  };
+  const closeChallenge = () => {
+    clearChallengeHighlight();
+    setChallengeOpen(false);
+    challengeToggle.current?.focus();
+  };
+  const sourceLabel = (docId: string) => {
+    const doc = sample?.documents.find(candidate => candidate.doc_id === docId);
+    return doc ? sampleDocumentHeading(doc, caseId === "case-001").title : formatDocumentLabel(docId);
+  };
   const [outcome, detail] = outcomes[caseId];
 
   return (
@@ -71,50 +93,55 @@ function Preview({ caseId, onBack }: Required<Props>) {
           event.preventDefault();
           heading.current?.focus();
         }}>Skip to case preview</a>
-        <main style={{ display: "grid", gap: 16, minWidth: 0 }}>
+        <main className="preview-main">
           <WorkbenchNotice>Synthetic example · Read-only · No live AI analysis</WorkbenchNotice>
-          <div>
-            <WorkbenchButton touchTarget onClick={onBack}>Back to case queue</WorkbenchButton>
+          <div className="preview-header">
+            <button type="button" onClick={onBack}>Back to case queue</button>
             <h1 id="preview-heading" ref={heading} tabIndex={-1}>{titles[caseId]}</h1>
           </div>
           {!sample && !error && <div role="status">Loading sample…</div>}
           {error && <div role="alert">
             <WorkbenchNotice tone="warning">{error}</WorkbenchNotice>
-            <WorkbenchButton touchTarget onClick={() => setAttempt(value => value + 1)}>Retry</WorkbenchButton>
+            <button type="button" onClick={() => {
+              // Retry is removed while the sample reloads; focus returns to the page heading.
+              heading.current?.focus();
+              setAttempt(value => value + 1);
+            }}>Retry</button>
           </div>}
           {sample && <>
+            <div className="preview-summary">
             <section aria-labelledby="sample-outcome">
               <h2 id="sample-outcome">{outcome}</h2>
               <p>{detail}</p>
-              <p role="status">{sample.documents.length} synthetic documents{caseId !== "case-001" && ` · ${sample.findings.missing_items.length} missing item${sample.findings.missing_items.length === 1 ? "" : "s"}`}</p>
+              <p role="status" className="preview-meta">{sample.documents.length} synthetic documents{caseId !== "case-001" && ` · ${sample.findings.missing_items.length} missing item${sample.findings.missing_items.length === 1 ? "" : "s"}`}</p>
             </section>
             <nav className="sample-section-nav" aria-label="Case sections">
-              <WorkbenchButton touchTarget onClick={() => document.getElementById("sample-review")?.focus()}>Review findings</WorkbenchButton>
-              <WorkbenchButton touchTarget onClick={() => document.getElementById("sample-documents")?.focus()}>Read source documents</WorkbenchButton>
+              <button type="button" onClick={() => document.getElementById("sample-review")?.focus()}>Review findings</button>
+              <button type="button" onClick={() => document.getElementById("sample-documents")?.focus()}>Read source documents</button>
               <button ref={challengeToggle} type="button" aria-expanded={challengeOpen}
-                onClick={() => setChallengeOpen(true)}>Try evidence challenge</button>
+                aria-controls={challengeOpen ? CHALLENGE_PANEL_ID : undefined}
+                onClick={() => challengeOpen ? closeChallenge() : setChallengeOpen(true)}>Try evidence challenge</button>
             </nav>
+            </div>
             {challengeOpen && <ChallengeSession sample={sample} caseId={caseId}
               onSource={(anchor, origin) => {
+                highlightOwner.current = "challenge";
                 citation.current = origin;
                 setActiveQuote(anchor);
               }}
-              onResetSource={() => { citation.current = null; setActiveQuote(null); }}
-              onClose={() => {
-                citation.current = null;
-                setActiveQuote(null);
-                setChallengeOpen(false);
-                challengeToggle.current?.focus();
-              }} />}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 360px), 1fr))", gap: 16, minWidth: 0 }}>
+              onResetSource={clearChallengeHighlight}
+              onClose={closeChallenge} />}
+            <div className="preview-columns">
               <WorkbenchPanel style={{ minWidth: 0 }}>
                 <div id="sample-review" role="region" aria-label="Review findings" tabIndex={-1}>
                   <FactCards payerAuthorization={caseId === "case-001"} facts={sample.facts} onEvidenceClick={showEvidence} onCitationOrigin={rememberCitation}
-                    sampleDescription="Structured facts from this synthetic sample." />
+                    sampleDescription="Structured facts from this synthetic sample."
+                    sourceLabel={sourceLabel} sourceTexts={sample.documents.map(doc => doc.text)}
+                    onBrowseSources={() => document.getElementById("sample-documents")?.focus()} />
                   <GapAnalysisTable sample facts={sample.facts} findings={sample.findings} onEvidenceClick={showEvidence}
                     clinicalNotes={sample.documents.find(doc => doc.doc_id === "notes" && doc.type === "clinical_notes")}
                     notesByRequirement={caseId === "case-002" ? case002Notes : undefined}
-                    onCitationOrigin={rememberCitation} timingUnverified={sample.case_id === "case-001"} />
+                    onCitationOrigin={rememberCitation} timingUnverified={sample.case_id === "case-001"} sourceLabel={sourceLabel} />
                   {sample.case_id === "case-002" && <ReadOnlyRecommendation recommendation={sample.recommendation} />}
                 </div>
               </WorkbenchPanel>
@@ -131,7 +158,7 @@ function Preview({ caseId, onBack }: Required<Props>) {
             </div>
           </>}
         </main>
-        <footer>Educational demonstration using fictional data. No real patient information, approval action or persisted audit replay is performed here.</footer>
+        <footer className="preview-footer">Educational demonstration using fictional data. No real patient information, approval action or persisted audit replay is performed here.</footer>
       </div>
     </WorkbenchScreen>
   );
@@ -169,7 +196,7 @@ function ChallengeSession({ sample, caseId, onSource, onClose, onResetSource }: 
     onResetSource();
     return false;
   }
-  return <EvidenceChallenge challenge={current()}
+  return <EvidenceChallenge id={CHALLENGE_PANEL_ID} challenge={current()}
     pending={!state || state.sample !== sample || state.pending}
     canRespond={canRespond}
     onInspect={origin => {

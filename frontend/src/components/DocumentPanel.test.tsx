@@ -58,6 +58,10 @@ describe("DocumentPanel", () => {
     );
     expect(screen.getByText(/Evidence focus: Denial Letter/)).toBeInTheDocument();
     expect(screen.getByText(/referenced text is highlighted/i)).toBeInTheDocument();
+    // Operator pages keep this notice in the primary tone; only the public preview shows it as neutral text.
+    const notice = screen.getByText(/Evidence focus: Denial Letter/).parentElement!;
+    expect(notice.style.color).not.toBe("");
+    expect(notice.style.color).not.toContain("--drw-neutral-text");
     const mark = document.querySelector("mark");
     expect(mark).not.toBeNull();
     expect(mark!.textContent).toBe("physical therapy");

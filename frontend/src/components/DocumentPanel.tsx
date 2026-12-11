@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import type { CaseDocument } from "../types";
 import {
+  formatDocumentLabel,
   palette,
   WorkbenchNotice,
   WorkbenchSectionHeading,
@@ -39,6 +40,18 @@ const DOCUMENT_META: Record<
     description: "Supporting clinical documentation from the case packet.",
   },
 };
+
+// Public previews name a document the same way in its region title and in
+// every citation that opens it. Case 001's payer letter is an authorization.
+export function sampleDocumentHeading(
+  doc: Pick<CaseDocument, "doc_id" | "type">,
+  payerAuthorizationLetter = false
+): { title: string; description: string } {
+  if (payerAuthorizationLetter && doc.doc_id === "denial-letter" && doc.type === "denial_letter") {
+    return { title: "Payer authorization letter", description: "The payer approved the requested visits." };
+  }
+  return DOCUMENT_META[doc.type] ?? { title: formatDocumentLabel(doc.doc_id), description: "" };
+}
 
 function formatFacilityLabel(facilityId: string): string {
   return facilityId
@@ -103,10 +116,7 @@ export default function DocumentPanel({
     ? documents.find((doc) => doc.doc_id === activeQuote.doc_id) ?? null
     : null;
   function documentMeta(doc: CaseDocument) {
-    if (sample && payerAuthorizationLetter && doc.doc_id === "denial-letter" && doc.type === "denial_letter") {
-      return { title: "Payer authorization letter", description: "The payer approved the requested visits." };
-    }
-    return DOCUMENT_META[doc.type];
+    return sample ? sampleDocumentHeading(doc, payerAuthorizationLetter) : DOCUMENT_META[doc.type];
   }
   const activeDocumentMeta = activeDocument
     ? documentMeta(activeDocument)
@@ -150,7 +160,8 @@ export default function DocumentPanel({
         <div style={{ marginBottom: 12 }}>
           <WorkbenchNotice
             title={`Evidence focus: ${activeDocumentMeta.title}`}
-            tone={activeMatch?.status === "missing" ? "warning" : "primary"}
+            // Public preview: a status message in plain text colour, so it is not read as a link.
+            tone={activeMatch?.status === "missing" ? "warning" : sample ? "neutral" : "primary"}
           >
             <div style={{ display: "grid", gap: 6 }}>
               <div>
@@ -162,9 +173,15 @@ export default function DocumentPanel({
                   ? "Jumped to the cited source, but the quoted text was not found verbatim. Review the source text manually below."
                   : "Jumped to the cited source. The referenced text is highlighted in the document below."}
               </div>
-              <div style={{ ...workbenchStyles.mono, fontSize: 11 }}>
-                Evidence quote: "{activeQuote.quote}"
-              </div>
+              {sample ? (
+                <div className="sample-notice-quote">
+                  Evidence quote: &ldquo;{activeQuote.quote}&rdquo;
+                </div>
+              ) : (
+                <div style={{ ...workbenchStyles.mono, fontSize: 11 }}>
+                  Evidence quote: "{activeQuote.quote}"
+                </div>
+              )}
             </div>
           </WorkbenchNotice>
         </div>
@@ -230,7 +247,8 @@ export default function DocumentPanel({
               ) : null}
 
               <div
-                style={{
+                className={sample ? "sample-source-text" : undefined}
+                style={sample ? { whiteSpace: "pre-wrap" } : {
                   fontSize: 14,
                   lineHeight: 1.65,
                   whiteSpace: "pre-wrap",
@@ -258,7 +276,8 @@ export default function DocumentPanel({
             {retrievedPolicySections.map((section, i) => (
               <div
                 key={i}
-                style={{ fontSize: 13, lineHeight: 1.55, whiteSpace: "pre-wrap" }}
+                className={sample ? "sample-policy-text" : undefined}
+                style={sample ? { whiteSpace: "pre-wrap" } : { fontSize: 13, lineHeight: 1.55, whiteSpace: "pre-wrap" }}
               >
                 <section
                   style={{
