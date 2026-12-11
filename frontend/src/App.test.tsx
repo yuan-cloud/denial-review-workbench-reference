@@ -3,8 +3,15 @@ import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import App from "./App";
 import sampleJson from "../../data/cases/case-002/saved_demo_run.json?raw";
+import meta1 from "../../data/cases/case-001/meta.json?raw";
+import meta2 from "../../data/cases/case-002/meta.json?raw";
+import meta3 from "../../data/cases/case-003/meta.json?raw";
 
 const sample = JSON.parse(sampleJson);
+// The queue rows the backend builds from each packet's meta.json.
+const meta = { "case-001": JSON.parse(meta1), "case-002": JSON.parse(meta2), "case-003": JSON.parse(meta3) };
+const listed = (...ids: (keyof typeof meta)[]) => ids.map(id => meta[id]);
+const NOT_FOUND = "This link does not match one of the sample cases. Choose a case from the queue below.";
 
 // Mock fetch globally
 const mockFetch = vi.fn();
@@ -25,16 +32,17 @@ afterEach(() => vi.unstubAllEnvs());
 describe("App", () => {
   it.each([undefined, "", "false", "0", "TRUE", "1", " true", "true ", " true "])("defaults to public mode for flag %s", async (flag) => {
     vi.stubEnv("VITE_OPERATOR_UI", flag);
-    mockFetch.mockResolvedValue(okResponse([{ case_id: "case-001" }, { case_id: "case-002" }, { case_id: "case-003" }]));
+    mockFetch.mockResolvedValue(okResponse(listed("case-001", "case-002", "case-003")));
     render(<App />);
     expect(await screen.findAllByRole("button", { name: /^Explore sample for case-/ })).toHaveLength(3);
+    expect(screen.queryByText("Sample not found")).not.toBeInTheDocument();
     expect(screen.queryByText("Sample preview unavailable")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Run Review" })).not.toBeInTheDocument();
     expect(mockFetch.mock.calls).toEqual([["http://localhost:8000/cases"]]);
   });
 
   it("opens the snapshot, follows citations and returns focus using only safe GETs", async () => {
-    const cases = [{ case_id: "case-001" }, { case_id: "case-002" }, { case_id: "case-003" }];
+    const cases = listed("case-001", "case-002", "case-003");
     mockFetch.mockResolvedValueOnce(okResponse(cases))
       .mockResolvedValueOnce(okResponse(sample)).mockResolvedValueOnce(okResponse(cases));
     const user = userEvent.setup();
@@ -63,9 +71,9 @@ describe("App", () => {
     ]);
   });
 
-  it.each(["case-001", "case-003"])("opens the %s fragment locally and restores its queue control", async id => {
+  it.each(["case-001", "case-003"] as const)("opens the %s fragment locally and restores its queue control", async id => {
     window.history.replaceState(null, "", `/#${id}`);
-    mockFetch.mockResolvedValue(okResponse([{ case_id: id }]));
+    mockFetch.mockResolvedValue(okResponse(listed(id)));
     render(<App />);
     expect(await screen.findByRole("button", { name: "Read source documents" })).toBeVisible();
     expect(mockFetch).not.toHaveBeenCalled();
@@ -83,9 +91,45 @@ describe("App", () => {
     expect(mockFetch.mock.calls).toEqual([["http://localhost:8000/cases"]]);
   });
 
+  it.each([
+    ["#case-004", true], ["#case-002?run=true", true], ["#CASE-002", true], ["#case-0020", true],
+    ["", false], ["#/runs/demo", false], ["#case-queue", false], ["#preview-heading", false],
+  ])("says a case link matched no sample for fragment %j: %s", async (hash, expected) => {
+    window.history.replaceState(null, "", "/" + hash);
+    mockFetch.mockResolvedValue(okResponse(listed("case-001", "case-002", "case-003")));
+    render(<App />);
+    expect(await screen.findAllByRole("button", { name: /^Explore sample for case-/ })).toHaveLength(3);
+    if (expected) {
+      const notice = screen.getByText("Sample not found").closest('[role="status"]');
+      expect(notice).toHaveTextContent(NOT_FOUND);
+    } else {
+      expect(screen.queryByText("Sample not found")).not.toBeInTheDocument();
+      expect(screen.queryByText(NOT_FOUND)).not.toBeInTheDocument();
+    }
+    // The address is left as the visitor wrote it.
+    expect(window.location.hash).toBe(hash);
+  });
+
+  it("drops the unmatched-link notice once a sample is opened, and never shows it to operators", async () => {
+    window.history.replaceState(null, "", "/#case-004");
+    mockFetch.mockResolvedValue(okResponse(listed("case-001", "case-003")));
+    const view = render(<App />);
+    expect(await screen.findByText("Sample not found")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Explore sample for case-003" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Case 003: Escalation (sample)" })).toHaveFocus();
+    expect(screen.queryByText("Sample not found")).not.toBeInTheDocument();
+    view.unmount();
+
+    window.history.replaceState(null, "", "/#case-004");
+    vi.stubEnv("VITE_OPERATOR_UI", "true");
+    render(<App />);
+    expect(await screen.findAllByRole("button", { name: "Run Review" })).toHaveLength(2);
+    expect(screen.queryByText("Sample not found")).not.toBeInTheDocument();
+  });
+
   it("renders CaseListPage by default", async () => {
     mockFetch.mockResolvedValueOnce(
-      okResponse([{ case_id: "case-001" }, { case_id: "case-002" }])
+      okResponse(listed("case-001", "case-002"))
     );
 
     render(<App />);
@@ -100,7 +144,7 @@ describe("App", () => {
     vi.stubEnv("VITE_OPERATOR_UI", "true");
     // getCases response
     mockFetch.mockResolvedValueOnce(
-      okResponse([{ case_id: "case-001" }])
+      okResponse(listed("case-001"))
     );
 
     render(<App />);

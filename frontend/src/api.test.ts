@@ -71,6 +71,46 @@ describe("getCases", () => {
     expect(mockFetch).toHaveBeenCalledWith("http://localhost:8000/cases");
   });
 
+  it.each([
+    ["an object", {}],
+    ["an error envelope", { detail: "upstream unavailable" }],
+    ["null", null],
+    ["a string", "<!doctype html>"],
+    ["a list of non-objects", [1, 2]],
+    ["an item without a case id", [{ facility_id: "facility-a", scenario_title: "x", expected_path_type: "approval", summary: "y" }]],
+    ["an item with a blank case id", [{ case_id: " ", facility_id: "facility-a", scenario_title: "x", expected_path_type: "approval", summary: "y" }]],
+    ["a list holding null", [null]],
+    ["an item whose facility is a number", [{ case_id: "case-001", facility_id: 7, scenario_title: "x", expected_path_type: "approval", summary: "y" }]],
+    ["an item whose scenario title is an object", [{ case_id: "case-001", facility_id: "facility-a", scenario_title: { text: "x" }, expected_path_type: "approval", summary: "y" }]],
+    ["an item without a path type", [{ case_id: "case-001", facility_id: "facility-a", scenario_title: "x", summary: "y" }]],
+    ["an item whose path type is a list", [{ case_id: "case-001", facility_id: "facility-a", scenario_title: "x", expected_path_type: ["approval"], summary: "y" }]],
+    ["an item whose summary is null", [{ case_id: "case-001", facility_id: "facility-a", scenario_title: "x", expected_path_type: "approval", summary: null }]],
+    ["an item whose summary is a list", [{ case_id: "case-001", facility_id: "facility-a", scenario_title: "x", expected_path_type: "approval", summary: ["y"] }]],
+    ["one well-formed item followed by a malformed one", [
+      { case_id: "case-001", facility_id: "facility-a", scenario_title: "x", expected_path_type: "approval", summary: "y" },
+      { case_id: "case-002", facility_id: "facility-a", scenario_title: "x", expected_path_type: "approval" },
+    ]],
+    ["one case listed twice", [
+      { case_id: "case-001", facility_id: "facility-a", scenario_title: "x", expected_path_type: "approval", summary: "y" },
+      { case_id: "case-001", facility_id: "facility-a", scenario_title: "z", expected_path_type: "escalation", summary: "w" },
+    ]],
+  ])("rejects a successful response that is %s", async (_name, payload) => {
+    mockFetch.mockResolvedValueOnce(okResponse(payload));
+    await expect(getCases()).rejects.toThrow("The case list response was not in the expected format.");
+  });
+
+  it("accepts an empty list and a path type it does not know", async () => {
+    mockFetch.mockResolvedValueOnce(okResponse([]));
+    expect(await getCases()).toEqual([]);
+    const future = [{ case_id: "case-009", facility_id: "facility-a", scenario_title: "x", expected_path_type: "new_path", summary: "y" }];
+    mockFetch.mockResolvedValueOnce(okResponse(future));
+    expect(await getCases()).toEqual(future);
+    // Text the queue only displays may be empty, and fields the queue does not read are left alone.
+    const sparse = [{ case_id: "case-010", facility_id: "", scenario_title: "", expected_path_type: "__proto__", summary: "", extra: { nested: true } }];
+    mockFetch.mockResolvedValueOnce(okResponse(sparse));
+    expect(await getCases()).toEqual(sparse);
+  });
+
   it("throws ApiError with backend detail when present", async () => {
     mockFetch.mockResolvedValueOnce(
       errorResponse(500, { detail: "case list unavailable" })

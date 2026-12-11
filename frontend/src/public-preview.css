@@ -1,19 +1,92 @@
-/* Public synthetic queue and case previews. */
+/* Public synthetic queue and case previews. Operator markup has no
+   public-preview ancestor, so nothing here reaches operator pages. */
+body:has(.public-preview) {
+  margin: 0;
+  background: #f3f5f8;
+}
 .public-preview {
   --drw-label: #475467;
   --drw-neutral-text: var(--drw-label);
+  /* One public type scale. Shared workbench primitives read these properties
+     and fall back to their operator sizes where the properties are absent. */
+  --drw-title-size: 18px;
+  --drw-description-size: 14px;
+  --drw-value-size: 16px;
+  --drw-table-size: 14px;
+  --drw-mono-size: 13px;
+  --drw-notice-size: 14px;
+  --drw-notice-title-size: 14px;
+  --drw-callout-size: 16px;
+  --drw-status-column: 132px;
   min-width: 0;
   overflow-wrap: anywhere;
+  color: #101828;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.public-preview h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+.public-preview h2 {
+  font-size: var(--drw-title-size);
+  font-weight: 700;
+  line-height: 1.3;
+}
+.public-preview h3 {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
 }
 .public-preview :focus-visible {
   outline: 3px solid #174a94;
   outline-offset: 2px;
 }
-.public-preview button,
+
+/* Controls. Every public button is a plain element styled here. */
+.public-preview button {
+  box-sizing: border-box;
+  min-height: 44px;
+  min-width: 44px;
+  border: 1px solid #475467;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #101828;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  padding: 8px 14px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 120ms ease;
+}
 .public-preview nav a {
   min-height: 44px;
   min-width: 44px;
 }
+.public-preview button:hover { background: #eef2f6; }
+/* The pressed border thickens inward: padding gives back what the border takes,
+   so the box and its neighbours do not move. */
+.public-preview button:active:not(:disabled) {
+  border-width: 3px;
+  padding: 6px 12px;
+}
+.public-preview button:disabled {
+  background: #f3f5f8;
+  color: #475467;
+  cursor: not-allowed;
+}
+.public-preview .sample-explore {
+  border-color: #174a94;
+  background: #174a94;
+  color: #ffffff;
+}
+.public-preview .sample-explore:hover { background: #123b78; }
+
 .sample-skip {
   position: absolute;
   clip-path: inset(50%);
@@ -30,27 +103,295 @@
   color: #163a67;
   padding: 12px;
 }
+/* The skip link is visible only while focused, so it is ringed whenever it shows. */
+.public-preview .sample-skip:focus {
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  outline: 3px solid #174a94;
+  outline-offset: 2px;
+}
+
+/* Queue. */
 .sample-case-cards {
   display: grid;
   gap: 12px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 .sample-case-cards > li {
-  border: 1px solid #b9c4cf;
-  border-radius: 10px;
+  border: 1px solid #d6dde6;
+  border-radius: 12px;
   padding: 16px;
 }
-.sample-case-cards h3,
-.sample-case-cards p {
-  margin: 0 0 10px;
+.sample-case-cards h3 { margin: 0 0 6px; }
+.sample-case-cards p { margin: 0 0 12px; }
+/* Phones: the identifiers, then the labelled path on its own line, the same in every card. */
+.sample-case-cards .sample-card-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  color: #475467;
+  font-size: 14px;
+}
+.sample-case-cards .sample-card-path {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.sample-case-cards .sample-card-summary { color: #475467; }
+.sample-case-cards button { width: 100%; }
+/* Tablet widths: the text reads in one column and the action sits beside it. */
+@media (min-width: 640px) {
+  .sample-case-cards > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 24px;
+    align-items: center;
+    padding: 20px;
+  }
+  .sample-case-cards > li > * { grid-column: 1; }
+  .sample-case-cards > li > button {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    width: auto;
+  }
+  .sample-case-cards .sample-card-meta {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+  .sample-case-cards .sample-card-summary { margin-bottom: 0; }
+}
+/* Table columns keep whole words: a column never narrows below its longest word. */
+.public-preview .sample-queue-table { overflow-wrap: break-word; }
+
+/* Case preview. */
+.preview-main {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.preview-header {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+.preview-summary {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid #d6dde6;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+}
+.preview-summary h2 { margin: 0 0 8px; }
+.preview-summary p {
+  margin: 0;
+  max-width: 72ch;
+}
+.preview-summary .preview-meta {
+  margin-top: 8px;
+  color: #475467;
+  font-size: 14px;
 }
 .sample-section-nav {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
+.preview-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 16px;
+  min-width: 0;
+}
+.public-preview #sample-review { --drw-table-size: 16px; }
+.preview-footer {
+  margin-top: 8px;
+  padding: 8px 4px 16px;
+  color: #475467;
+  font-size: 14px;
+}
+.public-preview .sample-confidence {
+  padding: 10px 12px;
+  border: 1px solid #d6dde6;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+.public-preview .sample-confidence > span { font-weight: 700; }
+.public-preview .sample-confidence p {
+  margin: 4px 0 0;
+  color: #475467;
+  font-size: 14px;
+}
+
+/* Evidence. Quotations read at body size; the source name sits above them. */
+.public-preview .sample-documents-header { position: static !important; }
+.public-preview .sample-citation {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 12px;
+  text-align: left;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.public-preview .sample-citation:active:not(:disabled) { padding: 8px 10px; }
+.public-preview .sample-source-label {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+}
+.public-preview .sample-evidence-label {
+  font-size: 14px;
+  font-weight: 700;
+  margin: 16px 0 4px;
+}
+.public-preview .sample-evidence-scope {
+  margin: 0;
+  max-width: 72ch;
+  color: #475467;
+  font-size: 14px;
+}
+.public-preview .sample-browse-sources { margin-top: 8px; }
+.public-preview .sample-no-citation {
+  margin: 8px 0 0;
+  color: #475467;
+}
+/* What the statuses in the gap table mean for this packet. */
+.public-preview .sample-gap-legend {
+  margin-top: 10px;
+  color: #475467;
+  font-size: 14px;
+}
+.public-preview .sample-gap-legend p {
+  margin: 0 0 4px;
+  max-width: 72ch;
+}
+/* Recorded values keep their bytes; only the first letter is shown in upper case. */
+.public-preview .sample-sentence { display: inline-block; }
+.public-preview .sample-sentence::first-letter { text-transform: uppercase; }
+.public-preview .sample-source-text,
+.public-preview .sample-policy-text {
+  font-size: 16px;
+  line-height: 1.6;
+}
+.public-preview .sample-notice-quote {
+  color: #101828;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.public-preview #sample-documents mark {
+  color: #101828;
+  border-bottom: 2px solid currentColor;
+}
+.public-preview #sample-documents button { margin-top: 12px; }
+
+/* Evidence challenge. */
+.evidence-challenge {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid #d6dde6;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #101828;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+}
+.evidence-challenge p { max-width: 72ch; }
+.challenge-body { min-width: 0; }
+.challenge-materials,
+.challenge-judgment { min-width: 0; }
+.challenge-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.challenge-heading h2 { margin: 0; flex: 1; }
+.evidence-challenge h3 { margin: 20px 0 4px; }
+.evidence-challenge p { margin: 8px 0; }
+.evidence-challenge blockquote { margin: 8px 0 12px; padding-left: 12px; border-left: 3px solid #475467; max-width: 72ch; }
+.evidence-challenge fieldset { border: 0; margin: 20px 0 0; padding: 0; min-width: 0; }
+.evidence-challenge legend { padding: 0; font-weight: 700; margin-bottom: 8px; }
+/* What each judgment means, read before choosing. */
+.evidence-challenge .challenge-key { margin: 0 0 12px; color: #475467; font-size: 14px; }
+.evidence-challenge .challenge-key p { margin: 0; }
+.evidence-challenge .challenge-key strong { color: #101828; }
+.challenge-choices,
+.challenge-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.challenge-actions { margin-top: 12px; }
+.challenge-choice {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 14px 8px 12px;
+  border: 1px solid #475467;
+  border-radius: 8px;
+  background: #ffffff;
+  cursor: pointer;
+}
+.challenge-choice:hover { background: #eef2f6; }
+.challenge-choice input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #174a94;
+  cursor: inherit;
+}
+.challenge-choice.is-selected { box-shadow: inset 0 0 0 2px #174a94; }
+.evidence-challenge fieldset:disabled .challenge-choice {
+  background: #f3f5f8;
+  color: #475467;
+  cursor: not-allowed;
+}
+@supports selector(:has(*)) {
+  /* Ring the whole option, not only the small radio inside it. */
+  .challenge-choice input:focus-visible { outline: none; }
+  .challenge-choice:has(input:focus-visible) {
+    outline: 3px solid #174a94;
+    outline-offset: 2px;
+  }
+}
+.challenge-feedback:not(:empty) { margin-top: 12px; border-left: 3px solid #475467; padding-left: 12px; }
+.challenge-reveal { margin-top: 12px; }
+.challenge-ungraded {
+  margin-top: 24px;
+  padding-top: 4px;
+  border-top: 1px solid #d6dde6;
+}
+.challenge-ungraded .challenge-materials > p:first-child { margin-top: 12px; }
+/* Desktop: the material to read sits beside the decision it informs, so the
+   claim, its source and the answer are in view together. */
+@media (min-width: 960px) {
+  .challenge-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 40px;
+    align-items: start;
+  }
+  .challenge-ungraded .challenge-judgment > fieldset { margin-top: 12px; }
+}
+.public-preview .sample-status-column { width: var(--drw-status-column); }
+.altered-quotation { border-left-style: dashed !important; }
+
 @media (max-width: 639px) {
+  .public-preview h1 { font-size: 20px; }
+  .preview-summary,
+  .evidence-challenge { padding: 16px; }
+  /* Thumb-width actions: one full-width control per row. */
+  .sample-section-nav,
+  .challenge-choices,
+  .challenge-actions { flex-direction: column; }
+  .challenge-choice { display: flex; }
+  .challenge-materials > button,
+  .challenge-judgment > button,
+  .public-preview #sample-documents button { width: 100%; }
+  .public-preview { --drw-status-column: 112px; }
   .sample-documents-header > div {
     flex-direction: column;
   }
@@ -68,84 +409,22 @@
     overflow-wrap: normal;
   }
 }
-
-/* Public evidence and controls; operator markup has no public-preview ancestor. */
-.public-preview button {
-  border: 1px solid #475467 !important;
-  border-radius: 6px;
-  background: #ffffff !important;
-  color: #101828 !important;
-  font: inherit;
-  line-height: 1.5;
-  padding: 8px 12px;
-  cursor: pointer;
+@media (prefers-reduced-motion: reduce) {
+  .public-preview button { transition: none; }
 }
-.public-preview button:hover { background: #eef2f6 !important; }
-.public-preview button:active { border-width: 3px !important; }
-.public-preview button:disabled {
-  background: #f3f5f8 !important;
-  color: #475467 !important;
-  cursor: not-allowed;
-}
-.public-preview button[aria-pressed="true"] {
-  border-width: 3px !important;
-  font-weight: 700;
-  text-decoration: underline;
-}
-.public-preview :is(h1, [tabindex="-1"]):focus {
-  outline: 3px solid #174a94;
-  outline-offset: 2px;
-}
-.public-preview .sample-documents-header { position: static !important; }
-.public-preview .sample-citation {
-  display: block;
-  width: 100%;
-  margin-top: 8px;
-  text-align: left;
-  font-size: 16px;
-  line-height: 1.6;
-}
-.public-preview .sample-source-label {
-  display: block;
-  font-weight: 600;
-}
-.public-preview .sample-evidence-label {
-  font-size: 16px;
-  font-weight: 600;
-  margin: 12px 0 4px;
-}
-.public-preview .sample-no-citation { color: #475467; }
-.public-preview #sample-documents mark {
-  color: #101828;
-  border-bottom: 2px solid currentColor;
-}
-.public-preview #sample-documents button { margin-top: 12px; }
-.evidence-challenge {
-  background: #ffffff;
-  color: #101828;
-  border-left: 4px solid #475467;
-  padding: 16px;
-  font-size: 16px;
-  line-height: 1.6;
-  min-width: 0;
-}
-.challenge-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.challenge-heading h2 { margin: 0; flex: 1; }
-.evidence-challenge h3 { font-size: 16px; margin-bottom: 4px; }
-.evidence-challenge blockquote { margin: 8px 0 12px; padding-left: 12px; border-left: 3px solid #475467; }
-.evidence-challenge fieldset { border: 0; margin: 16px 0 0; padding: 0; min-width: 0; }
-.evidence-challenge legend { font-weight: 600; margin-bottom: 8px; }
-.challenge-choices { display: flex; flex-wrap: wrap; gap: 8px; }
-.challenge-feedback:not(:empty) { margin-top: 12px; border-left: 3px solid #475467; padding-left: 12px; }
-.challenge-feedback p { margin: 8px 0; }
-.altered-quotation { border-left-style: dashed !important; }
 @media (forced-colors: active) {
-  .public-preview button { border-color: ButtonText !important; color: ButtonText !important; background: ButtonFace !important; }
-  .public-preview button[aria-pressed="true"] { border-style: double !important; }
+  .public-preview button { border-color: ButtonText; color: ButtonText; background: ButtonFace; }
+  .challenge-choice { border-color: ButtonText; }
+  /* Colour and shadows are replaced here, so the selected option also doubles
+     its border. Padding gives the extra width back. */
+  .challenge-choice.is-selected {
+    border-width: 3px;
+    border-style: double;
+    padding: 6px 12px 6px 10px;
+  }
   .public-preview :focus-visible,
-  .public-preview :is(h1, [tabindex="-1"]):focus { outline-color: Highlight; }
+  .public-preview .sample-skip:focus,
+  .challenge-choice:has(input:focus-visible) { outline-color: Highlight; }
   .public-preview #sample-documents mark { color: CanvasText; background: Canvas !important; }
-  .evidence-challenge, .challenge-feedback, .evidence-challenge blockquote { border-color: CanvasText; }
+  .evidence-challenge, .challenge-feedback, .evidence-challenge blockquote, .challenge-ungraded { border-color: CanvasText; }
 }
-
-.public-preview .sample-skip:focus { box-sizing: border-box; min-width: 44px; min-height: 44px; }

@@ -15,6 +15,11 @@ import FactCards from "../components/FactCards";
 import GapAnalysisTable from "../components/GapAnalysisTable";
 
 const sample = JSON.parse(sampleJson);
+// Titles of the document regions, as the reviewer reads them on the page.
+const regionTitle: Record<string, string> = {
+  "denial-letter": "Denial Letter", "auth-request": "Authorization Request", notes: "Clinical Notes",
+};
+const paragraphs = (status: HTMLElement) => Array.from(status.querySelectorAll("p"), p => p.textContent);
 const mockFetch = vi.fn();
 vi.stubGlobal("fetch", mockFetch);
 const ok = (data: unknown) => ({ ok: true, json: async () => data });
@@ -74,7 +79,17 @@ describe("SyntheticPreviewPage", () => {
     ]) {
       const row = await screen.findByRole("row", { name: new RegExp(requirement) });
       expect(within(row).getByText("Missing", { exact: true })).toBeVisible();
-      const button = within(row).getByRole("button", { name: `[Notes] “${quote}”` });
+      // The citation has a full-width row of its own in the requirement's row group,
+      // after the requirement and its status, and it names that requirement.
+      const rowGroup = row.closest("tbody")!;
+      const [first, second, ...rest] = within(rowGroup).getAllByRole("row");
+      expect(first).toBe(row);
+      expect(rest).toHaveLength(0);
+      const button = within(second).getByRole("button", { name: `Clinical Notes “${quote}”` });
+      expect(within(rowGroup).getAllByRole("button")).toEqual([button]);
+      expect(within(second).getAllByRole("cell")).toHaveLength(1);
+      expect(button.closest("td")).toHaveAttribute("colspan", "2");
+      expect(button).toHaveAccessibleDescription(requirement);
       button.focus();
       await userEvent.keyboard("{Enter}");
       const notes = screen.getByRole("region", { name: "Clinical Notes" });
@@ -94,11 +109,16 @@ describe("SyntheticPreviewPage", () => {
     render(<SyntheticPreviewPage onBack={() => {}} />);
     const rows = await screen.findAllByRole("row", { name: new RegExp(req) });
     expect(rows).toHaveLength(2);
-    for (const row of rows) expect(within(row).queryByRole("button")).not.toBeInTheDocument();
-    const group = screen.getByRole("group", { name: "Gap analysis evidence" });
-    const name = `[Notes] “${quote}”`;
+    for (const row of rows) {
+      expect(within(row.closest("tbody")!).getAllByRole("row")).toEqual([row]);
+      expect(within(row.closest("tbody")!).queryByRole("button")).not.toBeInTheDocument();
+    }
+    const group = screen.getByRole("group", { name: "Citation recorded for the gap analysis" });
+    expect(group).toHaveTextContent("Recorded for the analysis as a group, not matched to a single requirement.");
+    const name = `Clinical Notes “${quote}”`;
     const button = within(group).getByRole("button", { name });
     expect(screen.getByRole("button", { name })).toBe(button);
+    expect(button).not.toHaveAttribute("aria-describedby");
     button.focus();
     await userEvent.keyboard("{Enter}");
     const notes = screen.getByRole("region", { name: "Clinical Notes" });
@@ -123,11 +143,12 @@ describe("SyntheticPreviewPage", () => {
       mockFetch.mockResolvedValueOnce(ok(value));
       render(<SyntheticPreviewPage onBack={() => {}} />);
       const row = await screen.findByRole("row", { name: /progress notes within 30 days/i });
-      expect(within(row).queryByRole("button")).not.toBeInTheDocument();
+      expect(within(row.closest("tbody")!).getAllByRole("row")).toEqual([row]);
+      expect(within(row.closest("tbody")!).queryByRole("button")).not.toBeInTheDocument();
       expect(screen.getAllByText("Missing", { exact: true })).toHaveLength(2);
-      const group = screen.getByRole("group", { name: "Gap analysis evidence" });
-      const label = scenario === "wrong source" ? "Auth Request" : "Notes";
-      const button = within(group).getByRole("button", { name: `[${label}] “${ref.quote}”` });
+      const group = screen.getByRole("group", { name: "Citation recorded for the gap analysis" });
+      const label = scenario === "wrong source" ? "Authorization Request" : "Clinical Notes";
+      const button = within(group).getByRole("button", { name: `${label} “${ref.quote}”` });
       button.focus();
       await userEvent.keyboard("{Enter}");
       const target = document.getElementById(`doc-${ref.doc_id}`)!;
@@ -179,6 +200,8 @@ describe("SyntheticPreviewPage", () => {
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByText(sample.recommendation.rationale)).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+    // The Retry control is gone; focus rests on the page heading, not the page body.
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
     expect(mockFetch.mock.calls).toEqual([
       ["http://localhost:8000/demo-fallback/case-002"],
       ["http://localhost:8000/demo-fallback/case-002"],
@@ -209,7 +232,23 @@ describe("local case outcomes", () => {
     expect(await screen.findByRole("heading", { name: "Escalated for compliance review" })).toBeVisible();
     expect(screen.getByRole("region", { name: "Denial Letter" })).toBeVisible();
     expect(screen.getByText("denial cites both medical necessity and incomplete documentation")).toBeVisible();
+    // The conflict is the recorded analysis's finding, and is labelled as that.
+    expect(screen.getByText("Recorded conflict")).toBeVisible();
+    expect(screen.queryByText("Conflicts")).not.toBeInTheDocument();
     expect(screen.getByRole("row", { name: /functional assessment within 60 days Missing/i })).toBeVisible();
+    // The summary says which record states what. The records do state it:
+    const documents: { doc_id: string; text: string }[] = JSON.parse(escalationFixture).documents;
+    const textOf = (id: string) => documents.find(doc => doc.doc_id === id)!.text;
+    expect(textOf("denial-letter")).toContain("two stated reasons: service not medically necessary, and documentation incomplete.");
+    expect(textOf("denial-letter")).toContain("Conflicting denial reasons require compliance review before appeal.");
+    expect(textOf("notes")).toContain("Assessment overdue as of submission date.");
+    const summary = screen.getByRole("region", { name: "Escalated for compliance review" });
+    expect(summary).toHaveTextContent("No appeal draft was generated.");
+    expect(summary).toHaveTextContent("The denial letter gives two reasons, medical necessity and incomplete documentation, and says conflicting reasons need compliance review before an appeal.");
+    expect(summary).toHaveTextContent("This sample’s policy has a matching rule.");
+    expect(summary).toHaveTextContent("The clinical notes say the required functional assessment is overdue.");
+    // It does not restate a record's claim as the page's own finding.
+    expect(summary).not.toHaveTextContent(/The payer cites both|\. The required functional assessment is overdue|reasons (?:are|is) (?:incompatible|contradictory)/);
     expect(screen.queryByRole("region", { name: "Example next action" })).not.toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /approve|run review|replay/i })).not.toBeInTheDocument();
@@ -239,6 +278,71 @@ describe("local case outcomes", () => {
       expect(mockFetch).not.toHaveBeenCalled();
     });
   }
+
+  // What is recorded for these two cases is one list of references per analysis step.
+  // The page shows each list as such, complete and in order, and ties none of it to a card or a row.
+  it.each([
+    ["case-001", payerFixture, "Citation recorded for the extracted facts", "Citation recorded for the gap analysis"],
+    ["case-003", escalationFixture, "Citation recorded for the extracted facts", "Citations recorded for the gap analysis"],
+  ] as const)("%s: recorded references are shown as group-level, complete and with nothing added", async (id, fixture, factsName, gapName) => {
+    const { facts, findings } = JSON.parse(fixture) as { facts: { evidence_refs: EvidenceRef[] }; findings: { evidence_refs: EvidenceRef[] } };
+    render(<SyntheticPreviewPage caseId={id} onBack={() => {}} />);
+    const factsGroup = await screen.findByRole("group", { name: factsName });
+    const gapGroup = screen.getByRole("group", { name: gapName });
+    expect(factsGroup).toHaveTextContent("Recorded for the facts as a group, not as support for each one. To check a fact, read the source documents.");
+    expect(gapGroup).toHaveTextContent("Recorded for the analysis as a group, not matched to a single requirement.");
+    const quoted = (group: HTMLElement) => within(group).getAllByRole("button", { name: /“/ });
+    const quotes = (group: HTMLElement) => quoted(group).map(button => button.querySelector(".sample-citation-quote")!.textContent);
+    expect(quotes(factsGroup)).toEqual(facts.evidence_refs.map(ref => `“${ref.quote}”`));
+    expect(quotes(gapGroup)).toEqual(findings.evidence_refs.map(ref => `“${ref.quote}”`));
+    expect(screen.getAllByRole("button", { name: /“/ })).toHaveLength(facts.evidence_refs.length + findings.evidence_refs.length);
+    for (const button of screen.getAllByRole("button", { name: /“/ })) {
+      expect(button).not.toHaveAttribute("aria-describedby");
+      expect(button.closest("td")).toBeNull();
+    }
+    // No requirement row carries a citation, and no heading claims support for individual values.
+    for (const body of Array.from(document.querySelectorAll("tbody"))) expect(within(body).queryByRole("button")).not.toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/Evidence for (?:extracted facts|gap analysis)/);
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it.each(["case-001", "case-002", "case-003"] as const)("%s: the facts lead straight to the source documents without citing anything", async id => {
+    mockFetch.mockResolvedValue(ok(sample));
+    render(<SyntheticPreviewPage caseId={id} onBack={() => {}} />);
+    const jump = await screen.findByRole("button", { name: "Go to source documents" });
+    expect(screen.getByRole("group", { name: /recorded for the extracted facts$/ })).toContainElement(jump);
+    jump.focus();
+    await userEvent.keyboard("{Enter}");
+    const documents = screen.getByRole("region", { name: "Source documents" });
+    expect(documents).toHaveFocus();
+    expect(within(documents).getAllByRole("heading", { level: 3 })).toHaveLength(3);
+    expect(document.querySelector("mark")).toBeNull();
+    expect(screen.queryByText(/^Evidence focus/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Return to citation" })).not.toBeInTheDocument();
+  });
+
+  const MISSING = "Missing means the requirement is not met in this packet: the document is absent, or it falls outside the required window.";
+  const TIMING = "Timing not established means the document is recorded as present, but the packet gives no service date to check the window against.";
+  it.each([
+    ["case-001", payerFixture, [TIMING]],
+    ["case-002", sampleJson, [MISSING]],
+    ["case-003", escalationFixture, [MISSING]],
+  ] as const)("%s: explains the statuses its gap table shows, changes none and invents no date", async (id, fixture, expected) => {
+    const { facts, findings } = JSON.parse(fixture) as { facts: { required_documents: string[] }; findings: { missing_items: string[] } };
+    mockFetch.mockResolvedValue(ok(sample));
+    render(<SyntheticPreviewPage caseId={id} onBack={() => {}} />);
+    const table = await screen.findByRole("table");
+    const legend = document.getElementById(table.getAttribute("aria-describedby")!)!;
+    expect(paragraphs(legend)).toEqual([...expected]);
+    expect(legend.textContent).not.toMatch(/\d/);
+    // Recorded states are shown exactly as recorded.
+    expect(screen.queryAllByText("Missing", { exact: true })).toHaveLength(findings.missing_items.length);
+    const present = facts.required_documents.length - findings.missing_items.length;
+    expect(screen.queryAllByText("Timing not established")).toHaveLength(id === "case-001" ? present : 0);
+    expect(screen.queryAllByText("Present")).toHaveLength(id === "case-001" ? 0 : present);
+    // Requirement names keep their recorded text; only their display is sentence-cased.
+    for (const requirement of facts.required_documents) expect(screen.getByText(requirement)).toHaveClass("sample-sentence");
+  });
 });
 
 
@@ -250,7 +354,7 @@ describe("verified challenge journey", () => {
   ] as const;
   async function open() {
     await userEvent.click(await screen.findByRole("button", { name: "Try evidence challenge" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Supported" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole("radio", { name: "Supported" })).toBeEnabled());
     return screen.getByRole("region", { name: "Evidence challenge" });
   }
 
@@ -259,12 +363,23 @@ describe("verified challenge journey", () => {
       mockFetch.mockResolvedValue(ok(sample));
       render(<SyntheticPreviewPage caseId={row.id} onBack={() => {}} />);
       const region = await open();
-      const control = within(region).getByRole("button", { name: choice });
+      const control = within(region).getByRole("radio", { name: choice });
       control.focus();
-      await userEvent.keyboard("{Enter}");
+      await userEvent.keyboard(" ");
       expect(control).toHaveFocus();
-      expect(within(region).getAllByRole("status")[0]).toHaveTextContent((choice === row.answer ? "Correct." : "Reconsider.") + " " + row.answer + ".");
-      expect(within(region).getAllByRole("status")[0]).toHaveTextContent(row.reason);
+      expect(control).toBeChecked();
+      const status = within(region).getAllByRole("status")[0];
+      if (choice === row.answer) {
+        expect(paragraphs(status)[0]).toBe(`Your answer: ${choice}. This matches the recorded judgment.`);
+      } else {
+        expect(paragraphs(status)[0]).toBe(`Your answer: ${choice}. This differs from the recorded judgment.`);
+        expect(status).not.toHaveTextContent(row.answer);
+        expect(status).not.toHaveTextContent(row.reason);
+        await userEvent.click(within(region).getByRole("button", { name: "Show recorded judgment" }));
+        expect(paragraphs(status)[0]).toBe(`Your answer: ${choice}. The recorded judgment is ${row.answer}.`);
+      }
+      expect(status).toHaveTextContent(row.reason);
+      expect(paragraphs(status).slice(-1)).toEqual(["You can change your answer."]);
       expect(mockFetch).toHaveBeenCalledTimes(row.id === "case-002" ? 1 : 0);
     });
 
@@ -285,7 +400,7 @@ describe("verified challenge journey", () => {
         await userEvent.keyboard("{Enter}");
         expect(origin).toHaveFocus();
       }
-      await userEvent.click(within(region).getByRole("button", { name: row.answer }));
+      await userEvent.click(within(region).getByRole("radio", { name: row.answer }));
       await userEvent.click(within(region).getByRole("button", { name: "Close challenge" }));
       expect(screen.getByRole("button", { name: "Try evidence challenge" })).toHaveFocus();
       expect(document.querySelector("mark")).toBeNull();
@@ -300,9 +415,11 @@ describe("verified challenge journey", () => {
     render(<SyntheticPreviewPage onBack={() => {}} />);
     const region = await open();
     value.documents[0].text += " Additional context.";
-    await userEvent.click(within(region).getByRole("button", { name: action === "answer" ? "Supported" : "Inspect authentic source" }));
+    await userEvent.click(action === "answer" ? within(region).getByRole("radio", { name: "Supported" })
+      : within(region).getByRole("button", { name: "Inspect authentic source" }));
     expect(within(region).getByRole("status")).toHaveTextContent("Challenge unavailable");
-    expect(within(region).getByRole("button", { name: "Supported" })).toBeDisabled();
+    expect(within(region).getByRole("radio", { name: "Supported" })).toBeDisabled();
+    expect(within(region).getByRole("radio", { name: "Supported" })).not.toBeChecked();
     expect(document.querySelector("mark")).toBeNull();
     expect(mockFetch).toHaveBeenCalledTimes(1);
   });
@@ -337,10 +454,11 @@ describe("verified challenge journey", () => {
     view.rerender(<SyntheticPreviewPage caseId="case-001" onBack={() => {}} />);
     await userEvent.click(await screen.findByRole("button", { name: "Try evidence challenge" }));
     await act(async () => { finish[0](payerDigest()); finish[1](payerDigest()); });
-    expect(screen.getByRole("button", { name: "Supported" })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "Supported" })).toBeDisabled();
     await act(async () => { finish[2](payerDigest()); });
-    expect(screen.getByRole("button", { name: "Supported" })).toBeEnabled();
-    expect(screen.getByRole("region", { name: "Evidence challenge" })).not.toHaveTextContent("Correct.");
+    expect(screen.getByRole("radio", { name: "Supported" })).toBeEnabled();
+    expect(screen.getByRole("region", { name: "Evidence challenge" })).not.toHaveTextContent(/Your answer|recorded judgment is|Correct\./);
+    expect(screen.queryAllByRole("radio", { checked: true })).toHaveLength(0);
   });
 
   it("invalidates close/reopen and retry attempts and never restores old feedback", async () => {
@@ -353,32 +471,41 @@ describe("verified challenge journey", () => {
     await userEvent.click(screen.getByRole("button", { name: "Try evidence challenge" }));
     await act(async () => { finish[1](new ArrayBuffer(32)); });
     await userEvent.click(screen.getByRole("button", { name: "Retry verification" }));
-    expect(screen.getByRole("button", { name: "Supported" })).toBeDisabled();
+    expect(screen.getByRole("heading", { name: "Evidence challenge" })).toHaveFocus();
+    expect(screen.getByRole("radio", { name: "Supported" })).toBeDisabled();
     await act(async () => { finish[2](payerDigest()); });
-    expect(screen.getByRole("button", { name: "Supported" })).toBeEnabled();
-    expect(screen.getByRole("region", { name: "Evidence challenge" })).not.toHaveTextContent("Correct.");
+    expect(screen.getByRole("radio", { name: "Supported" })).toBeEnabled();
+    expect(screen.getByRole("region", { name: "Evidence challenge" })).not.toHaveTextContent(/Your answer|recorded judgment is|Correct\./);
+    expect(screen.queryAllByRole("radio", { checked: true })).toHaveLength(0);
     expect(mockFetch).not.toHaveBeenCalled();
   });
 
   it("clears an answered case when navigating away and back", async () => {
     const view = render(<SyntheticPreviewPage caseId="case-001" onBack={() => {}} />);
     await open();
-    await userEvent.click(screen.getByRole("button", { name: "Not established" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Not established" }));
+    expect(screen.getAllByRole("status").some(status => status.textContent?.includes("Your answer: Not established."))).toBe(true);
     view.rerender(<SyntheticPreviewPage caseId="case-003" onBack={() => {}} />);
     await screen.findByRole("button", { name: "Try evidence challenge" });
     view.rerender(<SyntheticPreviewPage caseId="case-001" onBack={() => {}} />);
     const region = await open();
     expect(within(region).getByRole("status")).toBeEmptyDOMElement();
+    expect(within(region).queryAllByRole("radio", { checked: true })).toHaveLength(0);
   });
 
   it("keeps public evidence readable and grouped without fabricating a progress-notes citation", async () => {
     render(<SyntheticPreviewPage caseId="case-001" onBack={() => {}} />);
     const row = await screen.findByRole("row", { name: /progress notes within 30 days/ });
-    expect(within(row).getByText("No citation recorded for this progress-notes requirement.")).toBeVisible();
-    expect(within(row).queryByRole("button")).not.toBeInTheDocument();
+    const rowGroup = row.closest("tbody")!;
+    expect(within(rowGroup).getAllByRole("row")).toHaveLength(2);
+    expect(within(rowGroup).getByText("No citation recorded for this progress-notes requirement.")).toBeVisible();
+    expect(within(rowGroup).queryByRole("button")).not.toBeInTheDocument();
+    // The order requirement has neither a citation nor a note: nothing is recorded against it either.
+    const order = screen.getByRole("row", { name: /signed physician order within 30 days/ });
+    expect(within(order.closest("tbody")!).getAllByRole("row")).toEqual([order]);
     expect(screen.getByText("Payer authorized; human review pending")).toBeVisible();
-    expect(screen.getByRole("group", { name: "Extracted facts evidence" }).querySelector(".sample-citation")).not.toBeNull();
-    expect(screen.getByRole("group", { name: "Gap analysis evidence" }).querySelector(".sample-citation")).not.toBeNull();
+    expect(screen.getByRole("group", { name: "Citation recorded for the extracted facts" }).querySelector(".sample-citation")).not.toBeNull();
+    expect(screen.getByRole("group", { name: "Citation recorded for the gap analysis" }).querySelector(".sample-citation")).not.toBeNull();
     expect(screen.getByText("95%")).toBeVisible();
     expect(document.body.textContent).not.toContain("—");
   });
@@ -392,9 +519,181 @@ describe("verified challenge journey", () => {
     expect(screen.getByText("High")).toBeVisible();
     expect(screen.getAllByText("Present")).toHaveLength(2);
     expect(document.querySelector(".sample-citation")).toBeNull();
+    // None of the public-preview arrangement reaches the operator components.
+    expect(document.querySelector(".sample-evidence-scope, .sample-gap-legend, .sample-sentence, .sample-no-citation, [colspan]")).toBeNull();
+    expect(document.querySelectorAll("tbody")).toHaveLength(1);
+    expect(screen.getByRole("table")).not.toHaveAttribute("aria-describedby");
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Go to source documents" })).not.toBeInTheDocument();
+    expect(screen.getAllByText("Evidence")).toHaveLength(2);
+    expect(document.body.textContent).not.toMatch(/recorded for|Missing means|Timing not established/);
     const citation = screen.getByRole("button", { name: /Physician order dated/ });
     expect(citation).toHaveStyle({ fontSize: "12px", background: "none" });
     await userEvent.click(citation);
     expect(onEvidence).toHaveBeenCalledWith("auth-request", "Physician order dated 04/08/2026 attached.");
+  });
+});
+
+describe("highlight ownership and disclosure", () => {
+  const cases = [
+    { id: "case-001", fixture: payerFixture, source: "Authorization Request" },
+    { id: "case-002", fixture: sampleJson, source: "Clinical Notes" },
+    { id: "case-003", fixture: escalationFixture, source: "Denial Letter" },
+  ] as const;
+  async function openChallenge() {
+    const toggle = await screen.findByRole("button", { name: "Try evidence challenge" });
+    await userEvent.click(toggle);
+    await waitFor(() => expect(screen.getByRole("radio", { name: "Supported" })).toBeEnabled());
+    return toggle;
+  }
+  const marks = () => Array.from(document.querySelectorAll("mark"), mark => mark.textContent);
+
+  for (const { id, fixture } of cases) {
+    it(`${id}: a findings highlight survives opening and closing the challenge, by either control`, async () => {
+      mockFetch.mockResolvedValue(ok(sample));
+      const refs: EvidenceRef[] = [...JSON.parse(fixture).facts.evidence_refs, ...JSON.parse(fixture).findings.evidence_refs];
+      render(<SyntheticPreviewPage caseId={id} onBack={() => {}} />);
+      const citation = (await screen.findAllByRole("button", { name: /“/ }))[0];
+      await userEvent.click(citation);
+      const before = marks();
+      expect(before).toEqual([refs[0].quote]);
+      // Relation: citation, then open and close, leaves the page as the citation alone left it.
+      for (const closeWith of ["Close challenge", "Try evidence challenge"]) {
+        const toggle = await openChallenge();
+        expect(marks()).toEqual(before);
+        await userEvent.click(screen.getByRole("button", { name: closeWith }));
+        expect(screen.queryByRole("region", { name: "Evidence challenge" })).not.toBeInTheDocument();
+        expect(toggle).toHaveFocus();
+        expect(marks()).toEqual(before);
+      }
+      await userEvent.click(screen.getByRole("button", { name: "Return to citation" }));
+      expect(citation).toHaveFocus();
+    });
+
+    it(`${id}: the challenge clears the highlight it placed, and only while it still owns it`, async () => {
+      mockFetch.mockResolvedValue(ok(sample));
+      render(<SyntheticPreviewPage caseId={id} onBack={() => {}} />);
+      const citation = (await screen.findAllByRole("button", { name: /“/ })).slice(-1)[0];
+      await userEvent.click(citation);
+      await openChallenge();
+      // The challenge takes over a findings highlight, so closing clears it.
+      await userEvent.click(screen.getByRole("button", { name: "Inspect authentic source" }));
+      expect(marks()).toHaveLength(1);
+      await userEvent.click(screen.getByRole("button", { name: "Close challenge" }));
+      expect(marks()).toEqual([]);
+      expect(screen.queryByRole("button", { name: "Return to citation" })).not.toBeInTheDocument();
+      // A findings citation chosen after the challenge's inspection owns the highlight again.
+      await openChallenge();
+      await userEvent.click(screen.getByRole("button", { name: "Inspect authentic source" }));
+      await userEvent.click(citation);
+      const owned = marks();
+      await userEvent.click(screen.getByRole("button", { name: "Close challenge" }));
+      expect(marks()).toEqual(owned);
+      await userEvent.click(screen.getByRole("button", { name: "Return to citation" }));
+      expect(citation).toHaveFocus();
+    });
+  }
+
+  it("discloses the challenge with one toggle that names its panel only while the panel exists", async () => {
+    render(<SyntheticPreviewPage caseId="case-003" onBack={() => {}} />);
+    const toggle = await screen.findByRole("button", { name: "Try evidence challenge" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).not.toHaveAttribute("aria-controls");
+    toggle.focus();
+    await userEvent.keyboard("{Enter}");
+    const region = await screen.findByRole("region", { name: "Evidence challenge" });
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(toggle).toHaveAttribute("aria-controls", region.id);
+    expect(region.id).not.toBe("");
+    expect(toggle).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole("radio", { name: "Supported" })).toBeEnabled());
+    await userEvent.click(screen.getByRole("radio", { name: "Contradicted" }));
+    await userEvent.click(screen.getByRole("button", { name: "Inspect authentic source" }));
+    expect(marks()).toHaveLength(1);
+    toggle.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(screen.queryByRole("region", { name: "Evidence challenge" })).not.toBeInTheDocument();
+    expect(toggle).toHaveAccessibleName("Try evidence challenge");
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).not.toHaveAttribute("aria-controls");
+    expect(toggle).toHaveFocus();
+    expect(marks()).toEqual([]);
+    // Toggling twice returns to a fresh exercise, as Close and reopen does.
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(screen.getByRole("radio", { name: "Supported" })).toBeEnabled());
+    expect(screen.queryAllByRole("radio", { checked: true })).toHaveLength(0);
+    for (const status of within(screen.getByRole("region", { name: "Evidence challenge" })).getAllByRole("status")) expect(status).toBeEmptyDOMElement();
+  });
+
+  for (const { id, fixture, source } of cases) {
+    it(`${id}: every citation is named for the document region it opens, in one format`, async () => {
+      mockFetch.mockResolvedValue(ok(sample));
+      const value = JSON.parse(fixture);
+      const refs: EvidenceRef[] = [...value.facts.evidence_refs, ...value.findings.evidence_refs];
+      render(<SyntheticPreviewPage caseId={id} onBack={() => {}} />);
+      const controls = await screen.findAllByRole("button", { name: /“/ });
+      expect(controls).toHaveLength(refs.length);
+      for (const [index, control] of controls.entries()) {
+        const expected = id === "case-001" && refs[index].doc_id === "denial-letter" ? "Payer authorization letter" : regionTitle[refs[index].doc_id];
+        const label = control.querySelector(".sample-source-label")!.textContent!;
+        expect(label).toBe(expected);
+        expect(control).toHaveAccessibleName(`${expected} “${refs[index].quote}”`);
+        expect(control.textContent).not.toMatch(/[[\]]|:\s*“|^\s*:/);
+        await userEvent.click(control);
+        const region = document.activeElement as HTMLElement;
+        expect(region.id).toBe(`doc-${refs[index].doc_id}`);
+        expect(region).toHaveAccessibleName(label);
+      }
+      // The challenge names its recorded source the same way.
+      await openChallenge();
+      expect(screen.getByRole("heading", { name: `Recorded source: ${source}` })).toBeVisible();
+      await userEvent.click(screen.getByRole("button", { name: "Inspect authentic source" }));
+      expect(document.activeElement).toHaveAccessibleName(source);
+    });
+
+    it(`${id}: names a payer only when the packet names it`, async () => {
+      mockFetch.mockResolvedValue(ok(sample));
+      const value = JSON.parse(fixture);
+      render(<SyntheticPreviewPage caseId={id} onBack={() => {}} />);
+      const payer = (await screen.findByText("Payer", { exact: true })).parentElement!.querySelector("div")!.textContent!;
+      const stated = value.documents.some((doc: { text: string }) => doc.text.includes(value.facts.payer));
+      expect(stated).toBe(id === "case-002");
+      expect(payer).toBe(stated ? value.facts.payer : "Not stated in these documents");
+      if (!stated) expect(document.body.textContent).not.toContain(value.facts.payer);
+    });
+  }
+
+  it("shows the evidence quote in the notice as readable text in typographic quotes", async () => {
+    mockFetch.mockResolvedValueOnce(ok(sample));
+    render(<SyntheticPreviewPage onBack={() => {}} />);
+    const citation = await screen.findByRole("button", { name: /Authorization denied due to insufficient supporting documentation/ });
+    for (const doc of sample.documents) expect(screen.getByText(doc.text)).toHaveClass("sample-source-text");
+    await userEvent.click(citation);
+    const quote = screen.getByText(/^Evidence quote:/);
+    expect(quote.textContent).toBe("Evidence quote: “Authorization denied due to insufficient supporting documentation.”");
+    expect(quote).toHaveClass("sample-notice-quote");
+    expect(quote).not.toHaveAttribute("style");
+    // A status message in the tone of the page's other notice, not the blue used for links.
+    const focus = screen.getByText("Evidence focus: Denial Letter").parentElement!;
+    const neutral = screen.getByText("Synthetic example · Read-only · No live AI analysis").parentElement!;
+    expect(neutral.style.color).toContain("--drw-neutral-text");
+    expect(focus.style.color).toBe(neutral.style.color);
+    expect(focus.style.background).toBe(neutral.style.background);
+    for (const text of document.querySelectorAll(".sample-source-text, .sample-policy-text")) {
+      expect((text as HTMLElement).style.fontSize).toBe("");
+    }
+    expect(document.querySelectorAll(".sample-policy-text")).toHaveLength(sample.retrieved_policy_sections.length);
+  });
+
+  it.each(["case-001", "case-002", "case-003"] as const)("%s: public controls carry no inline styling, so one stylesheet decides their size", async id => {
+    mockFetch.mockResolvedValue(ok(sample));
+    render(<SyntheticPreviewPage caseId={id} onBack={() => {}} />);
+    await openChallenge();
+    await userEvent.click(screen.getByRole("radio", { name: "Supported" }));
+    await userEvent.click(screen.getByRole("button", { name: "Inspect authentic source" }));
+    const styled = Array.from(document.querySelectorAll(".public-preview button, .public-preview label, .public-preview h1"))
+      .filter(element => element.hasAttribute("style"));
+    expect(styled).toEqual([]);
+    expect(document.querySelector(".public-preview [aria-pressed]")).toBeNull();
   });
 });

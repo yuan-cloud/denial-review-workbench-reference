@@ -26,6 +26,8 @@ interface Props {
   operatorMode?: boolean;
   onExploreSample?: (caseId: SampleCaseId) => void;
   restoreSampleFocus?: SampleCaseId;
+  /** Public queue: the address named a case that is not one of the samples. */
+  unknownSampleLink?: boolean;
 }
 
 function describeQueueError(error: unknown): string {
@@ -42,8 +44,10 @@ function describeRunStartError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export default function CaseListPage({ onSelectCase, operatorMode = false, onExploreSample, restoreSampleFocus }: Props) {
-  const mobile = useMediaQuery("(max-width: 760px)");
+export default function CaseListPage({ onSelectCase, operatorMode = false, onExploreSample, restoreSampleFocus, unknownSampleLink = false }: Props) {
+  // Public queue only. Below 900px the six-column table cannot hold whole words
+  // beside a 44px action, so cases are listed as cards instead.
+  const mobile = useMediaQuery("(max-width: 899px)");
   const Container = operatorMode ? "div" : "main";
   const [cases, setCases] = useState<CaseListItem[]>([]);
   const [fetchingCases, setFetchingCases] = useState(true);
@@ -63,6 +67,13 @@ export default function CaseListPage({ onSelectCase, operatorMode = false, onExp
   useEffect(() => {
     loadCases();
   }, [loadCases]);
+
+  // Public queue: Retry is removed while the queue reloads, so keyboard focus
+  // moves to the queue heading first instead of falling back to the page.
+  function retryPublicQueue() {
+    document.getElementById("case-queue")?.focus();
+    loadCases();
+  }
 
   useEffect(() => {
     if (restoreSampleFocus && !operatorMode && !fetchingCases) {
@@ -85,8 +96,8 @@ export default function CaseListPage({ onSelectCase, operatorMode = false, onExp
 
   function exploreButton(id: string) {
     if (!isSampleCaseId(id)) return <span>Sample preview unavailable</span>;
-    return <WorkbenchButton touchTarget id={`explore-${id}`} aria-label={`Explore sample for ${id}`}
-      onClick={() => onExploreSample?.(id)} size="sm">Explore sample</WorkbenchButton>;
+    return <button type="button" className="sample-explore" id={`explore-${id}`} aria-label={`Explore sample for ${id}`}
+      onClick={() => onExploreSample?.(id)}>Explore sample</button>;
   }
 
   function scenario(c: CaseListItem) {
@@ -94,8 +105,19 @@ export default function CaseListPage({ onSelectCase, operatorMode = false, onExp
     return c.scenario_title;
   }
 
+  function pathPill(c: CaseListItem) {
+    // Own entries only: a path type that happens to name an Object.prototype member is unknown.
+    const pathInfo = Object.prototype.hasOwnProperty.call(pathTypeLabel, c.expected_path_type)
+      ? pathTypeLabel[c.expected_path_type] : undefined;
+    if (!pathInfo) return c.expected_path_type;
+    const pending = !operatorMode && c.case_id === "case-001";
+    return <WorkbenchStatusPill tone={pending ? "neutral" : pathInfo.tone}>{pending ? "Pending review" : pathInfo.text}</WorkbenchStatusPill>;
+  }
+
   function summary(c: CaseListItem) {
     if (!operatorMode && c.case_id === "case-001") return "Compare the payer letter with the packet dates. Workbench review is still pending.";
+    // The public card says which record states what; the recorded summary states the conflict as fact.
+    if (!operatorMode && c.case_id === "case-003") return "The denial letter gives two reasons and says conflicting reasons need compliance review. No appeal draft was generated.";
     return c.summary;
   }
 
@@ -110,7 +132,7 @@ export default function CaseListPage({ onSelectCase, operatorMode = false, onExp
           as={operatorMode ? "div" : "h1"}
           eyebrow={operatorMode ? "Clinical ops workbench" : "Synthetic, read-only sample"}
           title="Denial Review Workbench"
-          description={operatorMode ? "Triage queue. Select a case to run denial review analysis." : "Explore three fictional insurance reviews. Compare each outcome with the documents and follow a citation to its source."}
+          description={operatorMode ? "Triage queue. Select a case to run denial review analysis." : "A workbench for checking insurance authorization decisions against their source documents. Explore three fictional cases: compare each outcome with the documents and follow a citation to its source."}
           actions={
             runningCase ? (
               <WorkbenchStatusPill tone="primary">Run in progress</WorkbenchStatusPill>
@@ -119,6 +141,11 @@ export default function CaseListPage({ onSelectCase, operatorMode = false, onExp
         />
 
         {!operatorMode && <WorkbenchNotice>Synthetic example · Read-only · No live AI analysis</WorkbenchNotice>}
+        {!operatorMode && unknownSampleLink && <div role="status">
+          <WorkbenchNotice title="Sample not found" tone="warning">
+            This link does not match one of the sample cases. Choose a case from the queue below.
+          </WorkbenchNotice>
+        </div>}
 
         <WorkbenchPanel>
           <div id="case-queue" tabIndex={-1}><WorkbenchSectionHeading
@@ -133,33 +160,37 @@ export default function CaseListPage({ onSelectCase, operatorMode = false, onExp
           {fetchingCases ? (
             <WorkbenchNotice>Loading case queue…</WorkbenchNotice>
           ) : fetchError ? (
-            <div style={{ display: "grid", gap: 12 }}>
+            <div role={operatorMode ? undefined : "alert"} style={{ display: "grid", gap: 12 }}>
               <WorkbenchNotice title="Case queue unavailable" tone="danger">
                 The queue could not be loaded. Please retry.
                 {operatorMode && <div style={{ marginTop: 6 }}>{fetchError}</div>}
               </WorkbenchNotice>
               <WorkbenchActionBar>
-                <WorkbenchButton touchTarget={!operatorMode} onClick={loadCases} size="sm" variant="primary">
+                {operatorMode ? <WorkbenchButton onClick={loadCases} size="sm" variant="primary">
                   Retry case queue
-                </WorkbenchButton>
+                </WorkbenchButton> : <button type="button" onClick={retryPublicQueue}>Retry case queue</button>}
               </WorkbenchActionBar>
             </div>
           ) : cases.length === 0 && !fetchError ? (
-            <WorkbenchNotice tone="neutral">
-              {operatorMode ? "No cases available. Verify the data directory contains case packets." : "No cases available. Please try again later."}
-            </WorkbenchNotice>
+            operatorMode ? <WorkbenchNotice tone="neutral">
+              No cases available. Verify the data directory contains case packets.
+            </WorkbenchNotice> : <div role="status" style={{ display: "grid", gap: 12, justifyItems: "start" }}>
+              <WorkbenchNotice tone="neutral">No cases available. Please try again later.</WorkbenchNotice>
+              <button type="button" onClick={retryPublicQueue}>Retry case queue</button>
+            </div>
           ) : !operatorMode && mobile ? (
             <ul className="sample-case-cards">
               {cases.map(c => <li key={c.case_id} aria-label={c.case_id}>
-                <p>{c.case_id} · {c.facility_id}</p>
+                <p className="sample-card-meta"><span>{c.case_id} · {c.facility_id}</span>
+                  <span className="sample-card-path"><span>Path</span>{pathPill(c)}</span></p>
                 <h3>{scenario(c)}</h3>
-                <p>{summary(c)}</p>
+                <p className="sample-card-summary">{summary(c)}</p>
                 {exploreButton(c.case_id)}
               </li>)}
             </ul>
           ) : (
             <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
-            <table style={{ ...workbenchStyles.denseTable, minWidth: 700 }}>
+            <table className={operatorMode ? undefined : "sample-queue-table"} style={{ ...workbenchStyles.denseTable, minWidth: 700 }}>
               <thead>
                 <tr style={workbenchStyles.denseTableHead}>
                   <th style={workbenchStyles.denseTableHeaderCell}>Case</th>
@@ -172,7 +203,6 @@ export default function CaseListPage({ onSelectCase, operatorMode = false, onExp
               </thead>
               <tbody>
                 {cases.map((c) => {
-                  const pathInfo = pathTypeLabel[c.expected_path_type];
                   const isRunning = runningCase === c.case_id;
                   const rowError = runError?.caseId === c.case_id ? runError.message : null;
                   return (
@@ -187,11 +217,7 @@ export default function CaseListPage({ onSelectCase, operatorMode = false, onExp
                         {scenario(c)}
                       </td>
                       <td style={{ ...workbenchStyles.denseTableCell, whiteSpace: "nowrap" }}>
-                        {pathInfo ? (
-                          <WorkbenchStatusPill tone={!operatorMode && c.case_id === "case-001" ? "neutral" : pathInfo.tone}>{!operatorMode && c.case_id === "case-001" ? "Pending review" : pathInfo.text}</WorkbenchStatusPill>
-                        ) : (
-                          c.expected_path_type
-                        )}
+                        {pathPill(c)}
                       </td>
                       <td style={{ ...workbenchStyles.denseTableCell, maxWidth: 320 }}>
                         <div style={{ display: "grid", gap: rowError ? 6 : 0 }}>

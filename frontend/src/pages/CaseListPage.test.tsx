@@ -1,8 +1,9 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import CaseListPage from "./CaseListPage";
 import type { CaseListItem } from "../types";
+import escalationMeta from "../../../data/cases/case-003/meta.json?raw";
 
 const mockFetch = vi.fn();
 vi.stubGlobal("fetch", mockFetch);
@@ -62,6 +63,126 @@ describe("CaseListPage", () => {
     render(<CaseListPage onSelectCase={() => {}} />);
     expect(await screen.findByText("Case queue unavailable")).toBeInTheDocument();
     expect(screen.queryByText(/cp data/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["an object", {}],
+    ["a list without case ids", [{ facility_id: "facility-a" }]],
+    ["a case whose scenario title is not text", [{ ...fullCases[0], scenario_title: { text: "x" } }]],
+    ["a case whose summary is a list", [{ ...fullCases[0], summary: ["x"] }]],
+    ["a case whose facility is a number", [{ ...fullCases[0], facility_id: 7 }]],
+    ["a case without a path type", [{ ...fullCases[0], expected_path_type: undefined }]],
+    ["one case listed twice", [fullCases[0], { ...fullCases[0] }]],
+  ])("shows a recoverable, announced failure when the public queue response is %s", async (_name, payload) => {
+    mockFetch.mockResolvedValueOnce(okResponse(payload));
+    render(<CaseListPage onSelectCase={() => {}} />);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Case queue unavailable");
+    expect(alert).toHaveTextContent("The queue could not be loaded. Please retry.");
+    expect(alert).not.toHaveTextContent("expected format");
+    mockFetch.mockResolvedValueOnce(okResponse(fullCases));
+    await userEvent.click(screen.getByRole("button", { name: "Retry case queue" }));
+    expect(await screen.findByRole("button", { name: "Explore sample for case-002" })).toBeVisible();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    // The Retry control is gone; focus rests on the queue heading, not the page body.
+    expect(screen.getByRole("heading", { name: "Case Queue" }).closest("#case-queue")).toHaveFocus();
+  });
+
+  it.each([
+    ["an object", {}],
+    ["a case whose summary is not text", [{ ...fullCases[0], summary: { text: "x" } }]],
+    ["one case listed twice", [fullCases[0], { ...fullCases[0] }]],
+  ])("operator mode: a 200 response that is %s shows the queue error with its reason, renders no row and retries", async (_name, payload) => {
+    mockFetch.mockResolvedValueOnce(okResponse(payload));
+    render(<CaseListPage operatorMode={true} onSelectCase={() => {}} />);
+    expect(await screen.findByText("Case queue unavailable")).toBeVisible();
+    expect(screen.getByText("The queue could not be loaded. Please retry.")).toBeVisible();
+    expect(screen.getByText("The case list response was not in the expected format.")).toBeVisible();
+    // The operator page keeps its own markup: no public alert, and nothing from the bad rows.
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Run Review" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Explore sample/ })).not.toBeInTheDocument();
+    mockFetch.mockResolvedValueOnce(okResponse(fullCases));
+    await userEvent.click(screen.getByRole("button", { name: "Retry case queue" }));
+    expect(await screen.findAllByRole("button", { name: "Run Review" })).toHaveLength(2);
+    expect(screen.queryByText("Case queue unavailable")).not.toBeInTheDocument();
+    expect(mockFetch.mock.calls).toEqual([["http://localhost:8000/cases"], ["http://localhost:8000/cases"]]);
+  });
+
+  it.each(["constructor", "toString", "__proto__", "hasOwnProperty"])("shows path type %s as written, not as a blank label read from Object.prototype", async path => {
+    mockFetch.mockResolvedValueOnce(okResponse([{ ...fullCases[1], expected_path_type: path }]));
+    render(<CaseListPage onSelectCase={() => {}} />);
+    const row = (await screen.findByRole("cell", { name: "case-002" })).closest("tr")!;
+    expect(within(row).getByRole("cell", { name: path })).toBeVisible();
+    expect(row.querySelector(".workbench-status-pill")).toBeNull();
+  });
+
+  it("lists public cases as cards with a labelled path on narrow screens, and never in operator mode", async () => {
+    Object.defineProperty(window, "matchMedia", { configurable: true, value: (query: string) => ({
+      matches: query === "(max-width: 899px)", addEventListener() {}, removeEventListener() {},
+    }) });
+    try {
+      const three = [...fullCases, { ...fullCases[0], case_id: "case-003", scenario_title: "Conflicting denial reasons", expected_path_type: "escalation" }];
+      mockFetch.mockResolvedValue(okResponse(three));
+      const view = render(<CaseListPage onSelectCase={() => {}} />);
+      const cards = await screen.findAllByRole("listitem");
+      expect(screen.queryByRole("table")).not.toBeInTheDocument();
+      expect(cards.map(card => card.getAttribute("aria-label"))).toEqual(["case-001", "case-002", "case-003"]);
+      // Each card names what its pill is: a visible "Path" label, then the path.
+      expect(cards.map(card => Array.from(card.querySelector(".sample-card-path")!.children, child => child.textContent)))
+        .toEqual([["Path", "Pending review"], ["Path", "Missing Docs"], ["Path", "Escalation"]]);
+      // Case 001 is authorized by the payer and still pending in the workbench: it is not shown as approved.
+      expect(within(cards[0]).queryByText("Approval")).not.toBeInTheDocument();
+      expect(within(cards[0]).getByRole("heading", { level: 3 })).toHaveTextContent("Payer authorization received");
+      for (const [index, card] of cards.entries()) {
+        expect(within(card).getByRole("button", { name: `Explore sample for ${three[index].case_id}` })).toBeVisible();
+      }
+      view.unmount();
+      render(<CaseListPage operatorMode={true} onSelectCase={() => {}} />);
+      expect(await screen.findByRole("table")).toBeVisible();
+      expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
+      expect(document.querySelector(".sample-card-path")).toBeNull();
+    } finally {
+      delete (window as { matchMedia?: unknown }).matchMedia;
+    }
+  });
+
+  it("describes the public case-003 sample by what its letter says, and leaves the operator's summary as recorded", async () => {
+    const recorded: CaseListItem = JSON.parse(escalationMeta);
+    expect(recorded.summary).toMatch(/issues conflict, so the case should escalate/);
+    const attributed = "The denial letter gives two reasons and says conflicting reasons need compliance review. No appeal draft was generated.";
+    try {
+      for (const cards of [false, true]) {
+        Object.defineProperty(window, "matchMedia", { configurable: true, value: (query: string) => ({
+          matches: cards && query === "(max-width: 899px)", addEventListener() {}, removeEventListener() {},
+        }) });
+        mockFetch.mockResolvedValueOnce(okResponse([recorded]));
+        const view = render(<CaseListPage onSelectCase={() => {}} onExploreSample={() => {}} />);
+        expect(await screen.findByText(attributed)).toBeVisible();
+        expect(screen.queryAllByRole("listitem")).toHaveLength(cards ? 1 : 0);
+        expect(screen.queryByText(recorded.summary)).not.toBeInTheDocument();
+        expect(screen.getByText("Conflicting denial reasons")).toBeVisible();
+        view.unmount();
+      }
+    } finally {
+      delete (window as { matchMedia?: unknown }).matchMedia;
+    }
+    mockFetch.mockResolvedValueOnce(okResponse([recorded]));
+    render(<CaseListPage operatorMode={true} onSelectCase={() => {}} />);
+    expect(await screen.findByText(recorded.summary)).toBeVisible();
+    expect(screen.queryByText(attributed)).not.toBeInTheDocument();
+  });
+
+  it("offers a retry when the public queue is empty", async () => {
+    mockFetch.mockResolvedValueOnce(okResponse([]));
+    render(<CaseListPage onSelectCase={() => {}} />);
+    expect(await screen.findByRole("status")).toHaveTextContent("No cases available. Please try again later.");
+    mockFetch.mockResolvedValueOnce(okResponse(fullCases));
+    await userEvent.click(screen.getByRole("button", { name: "Retry case queue" }));
+    expect(await screen.findByRole("button", { name: "Explore sample for case-001" })).toBeVisible();
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("heading", { name: "Case Queue" }).closest("#case-queue")).toHaveFocus();
   });
 
   it("renders title", async () => {
