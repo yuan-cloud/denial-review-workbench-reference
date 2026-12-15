@@ -14,9 +14,11 @@ flowchart TD
     Operator["Optional local operator UI"] -->|"POST /runs"| Pipeline["Extract → retrieve → analyze → conditional draft"]
     Pipeline --> Provider["Anthropic adapter"]
     Pipeline --> Log["Local JSONL log"]
-    Operator -->|"POST /runs/id/approve"| Approval["Lock → validate → append → sync"]
+    Operator -->|"POST /runs/id/approve"| Approval["Lock → record intent → append and sync → commit"]
     Approval --> Log
-    Operator -->|"GET run or replay"| Replay["Read-only event projection"]
+    Operator -->|"GET run or replay"| Replay["Event projection and approval state"]
+    Approval --> Record["Approval record"]
+    Record --> Replay
     Log --> Replay
 ```
 
@@ -39,6 +41,7 @@ flowchart TD
 | `POST /runs` | Runs the synchronous pipeline, may call the provider, and appends events to local storage. |
 | `GET /runs/{run_id}` | Gives an existing event log precedence; otherwise returns cached state or 404. |
 | `POST /runs/{run_id}/approve` | Requires an idempotency key, validates authoritative history under lock, and persists approval or returns a conflict/error. |
+| `GET /runs/{run_id}/approval-status` | Reads approval state, reason and basis. With the original key it can also report a key match; this does not compare request bodies. |
 | `GET /runs/{run_id}/replay` | Reconstructs persisted events without provider calls or writes; missing history returns 404. |
 | `GET /demo-fallback/{case_id}` | Reads the saved synthetic snapshot; only case-002 has one. |
 
@@ -56,13 +59,13 @@ The backend implements no authentication or authorization. The CORS origin and f
 
 [approval.py](../backend/app/approval.py) validates and commits under one exclusive run-log lock. It requires a complete supported event sequence and rejects malformed history, escalation and unsafe bootstrap state. A newly created log can bootstrap a validated in-memory pending snapshot together with its approval. An existing empty or interrupted bootstrap is not silently replaced.
 
-The final approval includes the recommendation, optional caller-supplied reviewer label and SHA-256 identities for the key and canonical request. Identical retries can reconfirm durability and return the original result; conflicting requests or another approval key return 409. The reviewer label is not authenticated. The cache is updated only after the durable commit; a cache-update failure does not undo that commit.
+The writer saves a durable intent before it appends the approval and then publishes a commit record bound to the approved event. The event includes the final recommendation, the optional caller-supplied reviewer label and digests of the key and canonical request. After a confirmed commit, an identical request with the same key retrieves the original result. A changed request or a different key receives HTTP 409. The reviewer label is unauthenticated.
 
-Persistence errors distinguish definitely uncommitted from unknown outcomes. For an unknown durability outcome, retry once with the same key and identical request. The retry may confirm the existing approval, complete an eligible pending approval, reject unsafe history or report another persistence failure. An approved read alone cannot confirm durability. Leave a continuing unknown outcome unconfirmed and preserve unsafe history. For a definitely uncommitted approval, use the same key if the route advises a retry. If an interrupted bootstrap left audit bytes, preserve them for operator recovery and stop automatic retries. This does not provide atomic transactions across a whole pipeline, backup/restore, tamper evidence or distributed storage guarantees.
+If a response is lost, preserve the original key and request. Read the current evidence from the approval-status route. A status read alone never authorizes another POST. Structured approval POST errors carry a `retry` field: `same_key` permits an identical retry after a definite pre-write failure; `status` directs the caller to read status; `operator` requires operator inspection; `never` rules out retrying that request. An unresolved attempt blocks further approval. A successful response distinguishes automatic confirmation, operator attestation and a legacy approval without a record in its `Approval-Durability` header.
 
 ## Retrieval and replay semantics
 
-A normal GET with an existing log calls replay first. Unsafe reconstruction returns 409 and unavailable storage returns 503; cached state cannot override the log. Without a log, cached startup or runtime state may be returned.
+For an existing log, ordinary GET and explicit replay use `read_run_projection`. It reads the log and approval record under one shared lock, reconstructs events and attaches the separately classified approval state. Unsafe reconstruction returns 409 and unavailable storage returns 503; cached state cannot override the log. Without a log, cached startup or runtime state may be returned.
 
 [replay.py](../backend/app/replay.py) reconstructs domain fields from event payloads. The `approved` event supplies the final recommendation; escalation takes precedence when findings require it. Read-only replay uses the event reader's valid records, which can skip malformed JSONL lines. Approval separately checks those malformed lines and uses strict event-sequence validation. A readable projection is therefore not certification that the audit log is approvable.
 

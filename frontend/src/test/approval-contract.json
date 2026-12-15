@@ -1,0 +1,3478 @@
+{
+ "committed": {
+  "approval_status": {
+   "body": {
+    "approval": "committed",
+    "basis": "automatic",
+    "key_matches": true,
+    "reason": null,
+    "run_id": "run-contract"
+   },
+   "status_code": 200
+  },
+  "get": {
+   "body": {
+    "approval_state": {
+     "basis": "automatic",
+     "reason": null,
+     "state": "committed"
+    },
+    "approved_by": "reviewer-1",
+    "case_id": "case-002",
+    "documents": [
+     {
+      "doc_id": "denial-letter",
+      "text": "Authorization denied due to insufficient supporting documentation. Required: signed physician order and progress notes within 30 days.",
+      "type": "denial_letter"
+     },
+     {
+      "doc_id": "auth-request",
+      "text": "Requesting approval for skilled nursing follow-up visit. Patient requires skilled nursing support for ongoing care needs.",
+      "type": "auth_request"
+     },
+     {
+      "doc_id": "notes",
+      "text": "No signed physician order on file as of submission date. Progress notes last updated 02/10/2026, outside 30-day window.",
+      "type": "clinical_notes"
+     }
+    ],
+    "events": [
+     {
+      "payload": {
+       "case_id": "case-002",
+       "facility_id": "facility-a",
+       "run_id": "run-contract"
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "run_started"
+     },
+     {
+      "payload": {
+       "documents": [
+        {
+         "doc_id": "denial-letter",
+         "text": "Authorization denied due to insufficient supporting documentation. Required: signed physician order and progress notes within 30 days.",
+         "type": "denial_letter"
+        },
+        {
+         "doc_id": "auth-request",
+         "text": "Requesting approval for skilled nursing follow-up visit. Patient requires skilled nursing support for ongoing care needs.",
+         "type": "auth_request"
+        },
+        {
+         "doc_id": "notes",
+         "text": "No signed physician order on file as of submission date. Progress notes last updated 02/10/2026, outside 30-day window.",
+         "type": "clinical_notes"
+        }
+       ]
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "documents_loaded"
+     },
+     {
+      "payload": {
+       "facts": {
+        "confidence": 0.86,
+        "denial_reason": "Insufficient documentation",
+        "evidence_refs": [
+         {
+          "doc_id": "denial-letter",
+          "quote": "Authorization denied due to insufficient supporting documentation."
+         }
+        ],
+        "payer": "Example Health Plan",
+        "required_documents": [
+         "signed physician order within 30 days",
+         "progress notes within 30 days"
+        ],
+        "service_requested": "Skilled nursing follow-up"
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "facts_extracted"
+     },
+     {
+      "payload": {
+       "retrieved_policy_sections": [
+        "Required documentation for authorization: Signed physician order within 30 days of service. Progress notes within 30 days of service.",
+        "Denial appeal basis: Missing documents: request specific missing items, then resubmit."
+       ]
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "policy_retrieved"
+     },
+     {
+      "payload": {
+       "findings": {
+        "appeal_basis": null,
+        "conflicts": [],
+        "evidence_refs": [
+         {
+          "doc_id": "notes",
+          "quote": "No signed physician order on file as of submission date."
+         },
+         {
+          "doc_id": "notes",
+          "quote": "Progress notes last updated 02/10/2026, outside 30-day window."
+         }
+        ],
+        "missing_items": [
+         "signed physician order within 30 days",
+         "progress notes within 30 days"
+        ],
+        "should_escalate": false
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "analysis_completed"
+     },
+     {
+      "payload": {
+       "recommendation": {
+        "action_type": "request_missing_documents",
+        "draft_text": "Please provide the signed physician order and the most recent progress notes dated within 30 days so we can resubmit the authorization request.",
+        "rationale": "The denial is likely to stand until the missing documentation is supplied."
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "draft_generated"
+     },
+     {
+      "payload": {},
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "approval_requested"
+     },
+     {
+      "payload": {
+       "approved_by": "reviewer-1",
+       "final_recommendation": {
+        "action_type": "request_missing_documents",
+        "draft_text": "Reviewed text.",
+        "rationale": "The denial is likely to stand until the missing documentation is supplied."
+       },
+       "idempotency": {
+        "key_sha256": "be2974546978e3739e6d6da85c4be9f334ce32df2b9fd4b6ff1b55c0d57e9d44",
+        "request_sha256": "61bf0c016ba9e06b41dc91370301227a96797a17a75f7eac80df338a75a6c8dc",
+        "version": 1
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "approved"
+     }
+    ],
+    "facility_id": "facility-a",
+    "facts": {
+     "confidence": 0.86,
+     "denial_reason": "Insufficient documentation",
+     "evidence_refs": [
+      {
+       "doc_id": "denial-letter",
+       "quote": "Authorization denied due to insufficient supporting documentation."
+      }
+     ],
+     "payer": "Example Health Plan",
+     "required_documents": [
+      "signed physician order within 30 days",
+      "progress notes within 30 days"
+     ],
+     "service_requested": "Skilled nursing follow-up"
+    },
+    "findings": {
+     "appeal_basis": null,
+     "conflicts": [],
+     "evidence_refs": [
+      {
+       "doc_id": "notes",
+       "quote": "No signed physician order on file as of submission date."
+      },
+      {
+       "doc_id": "notes",
+       "quote": "Progress notes last updated 02/10/2026, outside 30-day window."
+      }
+     ],
+     "missing_items": [
+      "signed physician order within 30 days",
+      "progress notes within 30 days"
+     ],
+     "should_escalate": false
+    },
+    "is_replay_response": false,
+    "recommendation": {
+     "action_type": "request_missing_documents",
+     "draft_text": "Reviewed text.",
+     "rationale": "The denial is likely to stand until the missing documentation is supplied."
+    },
+    "retrieved_policy_sections": [
+     "Required documentation for authorization: Signed physician order within 30 days of service. Progress notes within 30 days of service.",
+     "Denial appeal basis: Missing documents: request specific missing items, then resubmit."
+    ],
+    "run_id": "run-contract",
+    "status": "approved"
+   },
+   "status_code": 200
+  },
+  "post": {
+   "approval_durability": "confirmed",
+   "body": {
+    "approval_state": {
+     "basis": "automatic",
+     "reason": null,
+     "state": "committed"
+    },
+    "approved_by": "reviewer-1",
+    "case_id": "case-002",
+    "documents": [
+     {
+      "doc_id": "denial-letter",
+      "text": "Authorization denied due to insufficient supporting documentation. Required: signed physician order and progress notes within 30 days.",
+      "type": "denial_letter"
+     },
+     {
+      "doc_id": "auth-request",
+      "text": "Requesting approval for skilled nursing follow-up visit. Patient requires skilled nursing support for ongoing care needs.",
+      "type": "auth_request"
+     },
+     {
+      "doc_id": "notes",
+      "text": "No signed physician order on file as of submission date. Progress notes last updated 02/10/2026, outside 30-day window.",
+      "type": "clinical_notes"
+     }
+    ],
+    "events": [
+     {
+      "payload": {
+       "case_id": "case-002",
+       "facility_id": "facility-a",
+       "run_id": "run-contract"
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "run_started"
+     },
+     {
+      "payload": {
+       "documents": [
+        {
+         "doc_id": "denial-letter",
+         "text": "Authorization denied due to insufficient supporting documentation. Required: signed physician order and progress notes within 30 days.",
+         "type": "denial_letter"
+        },
+        {
+         "doc_id": "auth-request",
+         "text": "Requesting approval for skilled nursing follow-up visit. Patient requires skilled nursing support for ongoing care needs.",
+         "type": "auth_request"
+        },
+        {
+         "doc_id": "notes",
+         "text": "No signed physician order on file as of submission date. Progress notes last updated 02/10/2026, outside 30-day window.",
+         "type": "clinical_notes"
+        }
+       ]
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "documents_loaded"
+     },
+     {
+      "payload": {
+       "facts": {
+        "confidence": 0.86,
+        "denial_reason": "Insufficient documentation",
+        "evidence_refs": [
+         {
+          "doc_id": "denial-letter",
+          "quote": "Authorization denied due to insufficient supporting documentation."
+         }
+        ],
+        "payer": "Example Health Plan",
+        "required_documents": [
+         "signed physician order within 30 days",
+         "progress notes within 30 days"
+        ],
+        "service_requested": "Skilled nursing follow-up"
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "facts_extracted"
+     },
+     {
+      "payload": {
+       "retrieved_policy_sections": [
+        "Required documentation for authorization: Signed physician order within 30 days of service. Progress notes within 30 days of service.",
+        "Denial appeal basis: Missing documents: request specific missing items, then resubmit."
+       ]
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "policy_retrieved"
+     },
+     {
+      "payload": {
+       "findings": {
+        "appeal_basis": null,
+        "conflicts": [],
+        "evidence_refs": [
+         {
+          "doc_id": "notes",
+          "quote": "No signed physician order on file as of submission date."
+         },
+         {
+          "doc_id": "notes",
+          "quote": "Progress notes last updated 02/10/2026, outside 30-day window."
+         }
+        ],
+        "missing_items": [
+         "signed physician order within 30 days",
+         "progress notes within 30 days"
+        ],
+        "should_escalate": false
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "analysis_completed"
+     },
+     {
+      "payload": {
+       "recommendation": {
+        "action_type": "request_missing_documents",
+        "draft_text": "Please provide the signed physician order and the most recent progress notes dated within 30 days so we can resubmit the authorization request.",
+        "rationale": "The denial is likely to stand until the missing documentation is supplied."
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "draft_generated"
+     },
+     {
+      "payload": {},
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "approval_requested"
+     },
+     {
+      "payload": {
+       "approved_by": "reviewer-1",
+       "final_recommendation": {
+        "action_type": "request_missing_documents",
+        "draft_text": "Reviewed text.",
+        "rationale": "The denial is likely to stand until the missing documentation is supplied."
+       },
+       "idempotency": {
+        "key_sha256": "be2974546978e3739e6d6da85c4be9f334ce32df2b9fd4b6ff1b55c0d57e9d44",
+        "request_sha256": "61bf0c016ba9e06b41dc91370301227a96797a17a75f7eac80df338a75a6c8dc",
+        "version": 1
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "approved"
+     }
+    ],
+    "facility_id": "facility-a",
+    "facts": {
+     "confidence": 0.86,
+     "denial_reason": "Insufficient documentation",
+     "evidence_refs": [
+      {
+       "doc_id": "denial-letter",
+       "quote": "Authorization denied due to insufficient supporting documentation."
+      }
+     ],
+     "payer": "Example Health Plan",
+     "required_documents": [
+      "signed physician order within 30 days",
+      "progress notes within 30 days"
+     ],
+     "service_requested": "Skilled nursing follow-up"
+    },
+    "findings": {
+     "appeal_basis": null,
+     "conflicts": [],
+     "evidence_refs": [
+      {
+       "doc_id": "notes",
+       "quote": "No signed physician order on file as of submission date."
+      },
+      {
+       "doc_id": "notes",
+       "quote": "Progress notes last updated 02/10/2026, outside 30-day window."
+      }
+     ],
+     "missing_items": [
+      "signed physician order within 30 days",
+      "progress notes within 30 days"
+     ],
+     "should_escalate": false
+    },
+    "is_replay_response": false,
+    "recommendation": {
+     "action_type": "request_missing_documents",
+     "draft_text": "Reviewed text.",
+     "rationale": "The denial is likely to stand until the missing documentation is supplied."
+    },
+    "retrieved_policy_sections": [
+     "Required documentation for authorization: Signed physician order within 30 days of service. Progress notes within 30 days of service.",
+     "Denial appeal basis: Missing documents: request specific missing items, then resubmit."
+    ],
+    "run_id": "run-contract",
+    "status": "approved"
+   },
+   "status_code": 200
+  },
+  "replay": {
+   "body": {
+    "approval_state": {
+     "basis": "automatic",
+     "reason": null,
+     "state": "committed"
+    },
+    "approved_by": "reviewer-1",
+    "case_id": "case-002",
+    "documents": [
+     {
+      "doc_id": "denial-letter",
+      "text": "Authorization denied due to insufficient supporting documentation. Required: signed physician order and progress notes within 30 days.",
+      "type": "denial_letter"
+     },
+     {
+      "doc_id": "auth-request",
+      "text": "Requesting approval for skilled nursing follow-up visit. Patient requires skilled nursing support for ongoing care needs.",
+      "type": "auth_request"
+     },
+     {
+      "doc_id": "notes",
+      "text": "No signed physician order on file as of submission date. Progress notes last updated 02/10/2026, outside 30-day window.",
+      "type": "clinical_notes"
+     }
+    ],
+    "events": [
+     {
+      "payload": {
+       "case_id": "case-002",
+       "facility_id": "facility-a",
+       "run_id": "run-contract"
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "run_started"
+     },
+     {
+      "payload": {
+       "documents": [
+        {
+         "doc_id": "denial-letter",
+         "text": "Authorization denied due to insufficient supporting documentation. Required: signed physician order and progress notes within 30 days.",
+         "type": "denial_letter"
+        },
+        {
+         "doc_id": "auth-request",
+         "text": "Requesting approval for skilled nursing follow-up visit. Patient requires skilled nursing support for ongoing care needs.",
+         "type": "auth_request"
+        },
+        {
+         "doc_id": "notes",
+         "text": "No signed physician order on file as of submission date. Progress notes last updated 02/10/2026, outside 30-day window.",
+         "type": "clinical_notes"
+        }
+       ]
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "documents_loaded"
+     },
+     {
+      "payload": {
+       "facts": {
+        "confidence": 0.86,
+        "denial_reason": "Insufficient documentation",
+        "evidence_refs": [
+         {
+          "doc_id": "denial-letter",
+          "quote": "Authorization denied due to insufficient supporting documentation."
+         }
+        ],
+        "payer": "Example Health Plan",
+        "required_documents": [
+         "signed physician order within 30 days",
+         "progress notes within 30 days"
+        ],
+        "service_requested": "Skilled nursing follow-up"
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "facts_extracted"
+     },
+     {
+      "payload": {
+       "retrieved_policy_sections": [
+        "Required documentation for authorization: Signed physician order within 30 days of service. Progress notes within 30 days of service.",
+        "Denial appeal basis: Missing documents: request specific missing items, then resubmit."
+       ]
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "policy_retrieved"
+     },
+     {
+      "payload": {
+       "findings": {
+        "appeal_basis": null,
+        "conflicts": [],
+        "evidence_refs": [
+         {
+          "doc_id": "notes",
+          "quote": "No signed physician order on file as of submission date."
+         },
+         {
+          "doc_id": "notes",
+          "quote": "Progress notes last updated 02/10/2026, outside 30-day window."
+         }
+        ],
+        "missing_items": [
+         "signed physician order within 30 days",
+         "progress notes within 30 days"
+        ],
+        "should_escalate": false
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "analysis_completed"
+     },
+     {
+      "payload": {
+       "recommendation": {
+        "action_type": "request_missing_documents",
+        "draft_text": "Please provide the signed physician order and the most recent progress notes dated within 30 days so we can resubmit the authorization request.",
+        "rationale": "The denial is likely to stand until the missing documentation is supplied."
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "draft_generated"
+     },
+     {
+      "payload": {},
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "approval_requested"
+     },
+     {
+      "payload": {
+       "approved_by": "reviewer-1",
+       "final_recommendation": {
+        "action_type": "request_missing_documents",
+        "draft_text": "Reviewed text.",
+        "rationale": "The denial is likely to stand until the missing documentation is supplied."
+       },
+       "idempotency": {
+        "key_sha256": "be2974546978e3739e6d6da85c4be9f334ce32df2b9fd4b6ff1b55c0d57e9d44",
+        "request_sha256": "61bf0c016ba9e06b41dc91370301227a96797a17a75f7eac80df338a75a6c8dc",
+        "version": 1
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "approved"
+     }
+    ],
+    "facility_id": "facility-a",
+    "facts": {
+     "confidence": 0.86,
+     "denial_reason": "Insufficient documentation",
+     "evidence_refs": [
+      {
+       "doc_id": "denial-letter",
+       "quote": "Authorization denied due to insufficient supporting documentation."
+      }
+     ],
+     "payer": "Example Health Plan",
+     "required_documents": [
+      "signed physician order within 30 days",
+      "progress notes within 30 days"
+     ],
+     "service_requested": "Skilled nursing follow-up"
+    },
+    "findings": {
+     "appeal_basis": null,
+     "conflicts": [],
+     "evidence_refs": [
+      {
+       "doc_id": "notes",
+       "quote": "No signed physician order on file as of submission date."
+      },
+      {
+       "doc_id": "notes",
+       "quote": "Progress notes last updated 02/10/2026, outside 30-day window."
+      }
+     ],
+     "missing_items": [
+      "signed physician order within 30 days",
+      "progress notes within 30 days"
+     ],
+     "should_escalate": false
+    },
+    "is_replay_response": true,
+    "recommendation": {
+     "action_type": "request_missing_documents",
+     "draft_text": "Reviewed text.",
+     "rationale": "The denial is likely to stand until the missing documentation is supplied."
+    },
+    "retrieved_policy_sections": [
+     "Required documentation for authorization: Signed physician order within 30 days of service. Progress notes within 30 days of service.",
+     "Denial appeal basis: Missing documents: request specific missing items, then resubmit."
+    ],
+    "run_id": "run-contract",
+    "status": "approved"
+   },
+   "status_code": 200
+  }
+ },
+ "operator_attested": {
+  "approval_status": {
+   "body": {
+    "approval": "committed",
+    "basis": "operator_attested",
+    "key_matches": true,
+    "reason": null,
+    "run_id": "run-contract"
+   },
+   "status_code": 200
+  },
+  "get": {
+   "body": {
+    "approval_state": {
+     "basis": "operator_attested",
+     "reason": null,
+     "state": "committed"
+    },
+    "approved_by": "reviewer-1",
+    "case_id": "case-002",
+    "documents": [
+     {
+      "doc_id": "denial-letter",
+      "text": "Authorization denied due to insufficient supporting documentation. Required: signed physician order and progress notes within 30 days.",
+      "type": "denial_letter"
+     },
+     {
+      "doc_id": "auth-request",
+      "text": "Requesting approval for skilled nursing follow-up visit. Patient requires skilled nursing support for ongoing care needs.",
+      "type": "auth_request"
+     },
+     {
+      "doc_id": "notes",
+      "text": "No signed physician order on file as of submission date. Progress notes last updated 02/10/2026, outside 30-day window.",
+      "type": "clinical_notes"
+     }
+    ],
+    "events": [
+     {
+      "payload": {
+       "case_id": "case-002",
+       "facility_id": "facility-a",
+       "run_id": "run-contract"
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "run_started"
+     },
+     {
+      "payload": {
+       "documents": [
+        {
+         "doc_id": "denial-letter",
+         "text": "Authorization denied due to insufficient supporting documentation. Required: signed physician order and progress notes within 30 days.",
+         "type": "denial_letter"
+        },
+        {
+         "doc_id": "auth-request",
+         "text": "Requesting approval for skilled nursing follow-up visit. Patient requires skilled nursing support for ongoing care needs.",
+         "type": "auth_request"
+        },
+        {
+         "doc_id": "notes",
+         "text": "No signed physician order on file as of submission date. Progress notes last updated 02/10/2026, outside 30-day window.",
+         "type": "clinical_notes"
+        }
+       ]
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "documents_loaded"
+     },
+     {
+      "payload": {
+       "facts": {
+        "confidence": 0.86,
+        "denial_reason": "Insufficient documentation",
+        "evidence_refs": [
+         {
+          "doc_id": "denial-letter",
+          "quote": "Authorization denied due to insufficient supporting documentation."
+         }
+        ],
+        "payer": "Example Health Plan",
+        "required_documents": [
+         "signed physician order within 30 days",
+         "progress notes within 30 days"
+        ],
+        "service_requested": "Skilled nursing follow-up"
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "facts_extracted"
+     },
+     {
+      "payload": {
+       "retrieved_policy_sections": [
+        "Required documentation for authorization: Signed physician order within 30 days of service. Progress notes within 30 days of service.",
+        "Denial appeal basis: Missing documents: request specific missing items, then resubmit."
+       ]
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "policy_retrieved"
+     },
+     {
+      "payload": {
+       "findings": {
+        "appeal_basis": null,
+        "conflicts": [],
+        "evidence_refs": [
+         {
+          "doc_id": "notes",
+          "quote": "No signed physician order on file as of submission date."
+         },
+         {
+          "doc_id": "notes",
+          "quote": "Progress notes last updated 02/10/2026, outside 30-day window."
+         }
+        ],
+        "missing_items": [
+         "signed physician order within 30 days",
+         "progress notes within 30 days"
+        ],
+        "should_escalate": false
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "analysis_completed"
+     },
+     {
+      "payload": {
+       "recommendation": {
+        "action_type": "request_missing_documents",
+        "draft_text": "Please provide the signed physician order and the most recent progress notes dated within 30 days so we can resubmit the authorization request.",
+        "rationale": "The denial is likely to stand until the missing documentation is supplied."
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "draft_generated"
+     },
+     {
+      "payload": {},
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "approval_requested"
+     },
+     {
+      "payload": {
+       "approved_by": "reviewer-1",
+       "final_recommendation": {
+        "action_type": "request_missing_documents",
+        "draft_text": "Reviewed text.",
+        "rationale": "The denial is likely to stand until the missing documentation is supplied."
+       },
+       "idempotency": {
+        "key_sha256": "be2974546978e3739e6d6da85c4be9f334ce32df2b9fd4b6ff1b55c0d57e9d44",
+        "request_sha256": "61bf0c016ba9e06b41dc91370301227a96797a17a75f7eac80df338a75a6c8dc",
+        "version": 1
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "approved"
+     }
+    ],
+    "facility_id": "facility-a",
+    "facts": {
+     "confidence": 0.86,
+     "denial_reason": "Insufficient documentation",
+     "evidence_refs": [
+      {
+       "doc_id": "denial-letter",
+       "quote": "Authorization denied due to insufficient supporting documentation."
+      }
+     ],
+     "payer": "Example Health Plan",
+     "required_documents": [
+      "signed physician order within 30 days",
+      "progress notes within 30 days"
+     ],
+     "service_requested": "Skilled nursing follow-up"
+    },
+    "findings": {
+     "appeal_basis": null,
+     "conflicts": [],
+     "evidence_refs": [
+      {
+       "doc_id": "notes",
+       "quote": "No signed physician order on file as of submission date."
+      },
+      {
+       "doc_id": "notes",
+       "quote": "Progress notes last updated 02/10/2026, outside 30-day window."
+      }
+     ],
+     "missing_items": [
+      "signed physician order within 30 days",
+      "progress notes within 30 days"
+     ],
+     "should_escalate": false
+    },
+    "is_replay_response": false,
+    "recommendation": {
+     "action_type": "request_missing_documents",
+     "draft_text": "Reviewed text.",
+     "rationale": "The denial is likely to stand until the missing documentation is supplied."
+    },
+    "retrieved_policy_sections": [
+     "Required documentation for authorization: Signed physician order within 30 days of service. Progress notes within 30 days of service.",
+     "Denial appeal basis: Missing documents: request specific missing items, then resubmit."
+    ],
+    "run_id": "run-contract",
+    "status": "approved"
+   },
+   "status_code": 200
+  },
+  "post": {
+   "approval_durability": "operator-attested",
+   "body": {
+    "approval_state": {
+     "basis": "operator_attested",
+     "reason": null,
+     "state": "committed"
+    },
+    "approved_by": "reviewer-1",
+    "case_id": "case-002",
+    "documents": [
+     {
+      "doc_id": "denial-letter",
+      "text": "Authorization denied due to insufficient supporting documentation. Required: signed physician order and progress notes within 30 days.",
+      "type": "denial_letter"
+     },
+     {
+      "doc_id": "auth-request",
+      "text": "Requesting approval for skilled nursing follow-up visit. Patient requires skilled nursing support for ongoing care needs.",
+      "type": "auth_request"
+     },
+     {
+      "doc_id": "notes",
+      "text": "No signed physician order on file as of submission date. Progress notes last updated 02/10/2026, outside 30-day window.",
+      "type": "clinical_notes"
+     }
+    ],
+    "events": [
+     {
+      "payload": {
+       "case_id": "case-002",
+       "facility_id": "facility-a",
+       "run_id": "run-contract"
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "run_started"
+     },
+     {
+      "payload": {
+       "documents": [
+        {
+         "doc_id": "denial-letter",
+         "text": "Authorization denied due to insufficient supporting documentation. Required: signed physician order and progress notes within 30 days.",
+         "type": "denial_letter"
+        },
+        {
+         "doc_id": "auth-request",
+         "text": "Requesting approval for skilled nursing follow-up visit. Patient requires skilled nursing support for ongoing care needs.",
+         "type": "auth_request"
+        },
+        {
+         "doc_id": "notes",
+         "text": "No signed physician order on file as of submission date. Progress notes last updated 02/10/2026, outside 30-day window.",
+         "type": "clinical_notes"
+        }
+       ]
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "documents_loaded"
+     },
+     {
+      "payload": {
+       "facts": {
+        "confidence": 0.86,
+        "denial_reason": "Insufficient documentation",
+        "evidence_refs": [
+         {
+          "doc_id": "denial-letter",
+          "quote": "Authorization denied due to insufficient supporting documentation."
+         }
+        ],
+        "payer": "Example Health Plan",
+        "required_documents": [
+         "signed physician order within 30 days",
+         "progress notes within 30 days"
+        ],
+        "service_requested": "Skilled nursing follow-up"
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "facts_extracted"
+     },
+     {
+      "payload": {
+       "retrieved_policy_sections": [
+        "Required documentation for authorization: Signed physician order within 30 days of service. Progress notes within 30 days of service.",
+        "Denial appeal basis: Missing documents: request specific missing items, then resubmit."
+       ]
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "policy_retrieved"
+     },
+     {
+      "payload": {
+       "findings": {
+        "appeal_basis": null,
+        "conflicts": [],
+        "evidence_refs": [
+         {
+          "doc_id": "notes",
+          "quote": "No signed physician order on file as of submission date."
+         },
+         {
+          "doc_id": "notes",
+          "quote": "Progress notes last updated 02/10/2026, outside 30-day window."
+         }
+        ],
+        "missing_items": [
+         "signed physician order within 30 days",
+         "progress notes within 30 days"
+        ],
+        "should_escalate": false
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "analysis_completed"
+     },
+     {
+      "payload": {
+       "recommendation": {
+        "action_type": "request_missing_documents",
+        "draft_text": "Please provide the signed physician order and the most recent progress notes dated within 30 days so we can resubmit the authorization request.",
+        "rationale": "The denial is likely to stand until the missing documentation is supplied."
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "draft_generated"
+     },
+     {
+      "payload": {},
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "approval_requested"
+     },
+     {
+      "payload": {
+       "approved_by": "reviewer-1",
+       "final_recommendation": {
+        "action_type": "request_missing_documents",
+        "draft_text": "Reviewed text.",
+        "rationale": "The denial is likely to stand until the missing documentation is supplied."
+       },
+       "idempotency": {
+        "key_sha256": "be2974546978e3739e6d6da85c4be9f334ce32df2b9fd4b6ff1b55c0d57e9d44",
+        "request_sha256": "61bf0c016ba9e06b41dc91370301227a96797a17a75f7eac80df338a75a6c8dc",
+        "version": 1
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "approved"
+     }
+    ],
+    "facility_id": "facility-a",
+    "facts": {
+     "confidence": 0.86,
+     "denial_reason": "Insufficient documentation",
+     "evidence_refs": [
+      {
+       "doc_id": "denial-letter",
+       "quote": "Authorization denied due to insufficient supporting documentation."
+      }
+     ],
+     "payer": "Example Health Plan",
+     "required_documents": [
+      "signed physician order within 30 days",
+      "progress notes within 30 days"
+     ],
+     "service_requested": "Skilled nursing follow-up"
+    },
+    "findings": {
+     "appeal_basis": null,
+     "conflicts": [],
+     "evidence_refs": [
+      {
+       "doc_id": "notes",
+       "quote": "No signed physician order on file as of submission date."
+      },
+      {
+       "doc_id": "notes",
+       "quote": "Progress notes last updated 02/10/2026, outside 30-day window."
+      }
+     ],
+     "missing_items": [
+      "signed physician order within 30 days",
+      "progress notes within 30 days"
+     ],
+     "should_escalate": false
+    },
+    "is_replay_response": false,
+    "recommendation": {
+     "action_type": "request_missing_documents",
+     "draft_text": "Reviewed text.",
+     "rationale": "The denial is likely to stand until the missing documentation is supplied."
+    },
+    "retrieved_policy_sections": [
+     "Required documentation for authorization: Signed physician order within 30 days of service. Progress notes within 30 days of service.",
+     "Denial appeal basis: Missing documents: request specific missing items, then resubmit."
+    ],
+    "run_id": "run-contract",
+    "status": "approved"
+   },
+   "status_code": 200
+  },
+  "replay": {
+   "body": {
+    "approval_state": {
+     "basis": "operator_attested",
+     "reason": null,
+     "state": "committed"
+    },
+    "approved_by": "reviewer-1",
+    "case_id": "case-002",
+    "documents": [
+     {
+      "doc_id": "denial-letter",
+      "text": "Authorization denied due to insufficient supporting documentation. Required: signed physician order and progress notes within 30 days.",
+      "type": "denial_letter"
+     },
+     {
+      "doc_id": "auth-request",
+      "text": "Requesting approval for skilled nursing follow-up visit. Patient requires skilled nursing support for ongoing care needs.",
+      "type": "auth_request"
+     },
+     {
+      "doc_id": "notes",
+      "text": "No signed physician order on file as of submission date. Progress notes last updated 02/10/2026, outside 30-day window.",
+      "type": "clinical_notes"
+     }
+    ],
+    "events": [
+     {
+      "payload": {
+       "case_id": "case-002",
+       "facility_id": "facility-a",
+       "run_id": "run-contract"
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "run_started"
+     },
+     {
+      "payload": {
+       "documents": [
+        {
+         "doc_id": "denial-letter",
+         "text": "Authorization denied due to insufficient supporting documentation. Required: signed physician order and progress notes within 30 days.",
+         "type": "denial_letter"
+        },
+        {
+         "doc_id": "auth-request",
+         "text": "Requesting approval for skilled nursing follow-up visit. Patient requires skilled nursing support for ongoing care needs.",
+         "type": "auth_request"
+        },
+        {
+         "doc_id": "notes",
+         "text": "No signed physician order on file as of submission date. Progress notes last updated 02/10/2026, outside 30-day window.",
+         "type": "clinical_notes"
+        }
+       ]
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "documents_loaded"
+     },
+     {
+      "payload": {
+       "facts": {
+        "confidence": 0.86,
+        "denial_reason": "Insufficient documentation",
+        "evidence_refs": [
+         {
+          "doc_id": "denial-letter",
+          "quote": "Authorization denied due to insufficient supporting documentation."
+         }
+        ],
+        "payer": "Example Health Plan",
+        "required_documents": [
+         "signed physician order within 30 days",
+         "progress notes within 30 days"
+        ],
+        "service_requested": "Skilled nursing follow-up"
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "facts_extracted"
+     },
+     {
+      "payload": {
+       "retrieved_policy_sections": [
+        "Required documentation for authorization: Signed physician order within 30 days of service. Progress notes within 30 days of service.",
+        "Denial appeal basis: Missing documents: request specific missing items, then resubmit."
+       ]
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "policy_retrieved"
+     },
+     {
+      "payload": {
+       "findings": {
+        "appeal_basis": null,
+        "conflicts": [],
+        "evidence_refs": [
+         {
+          "doc_id": "notes",
+          "quote": "No signed physician order on file as of submission date."
+         },
+         {
+          "doc_id": "notes",
+          "quote": "Progress notes last updated 02/10/2026, outside 30-day window."
+         }
+        ],
+        "missing_items": [
+         "signed physician order within 30 days",
+         "progress notes within 30 days"
+        ],
+        "should_escalate": false
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "analysis_completed"
+     },
+     {
+      "payload": {
+       "recommendation": {
+        "action_type": "request_missing_documents",
+        "draft_text": "Please provide the signed physician order and the most recent progress notes dated within 30 days so we can resubmit the authorization request.",
+        "rationale": "The denial is likely to stand until the missing documentation is supplied."
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "draft_generated"
+     },
+     {
+      "payload": {},
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "approval_requested"
+     },
+     {
+      "payload": {
+       "approved_by": "reviewer-1",
+       "final_recommendation": {
+        "action_type": "request_missing_documents",
+        "draft_text": "Reviewed text.",
+        "rationale": "The denial is likely to stand until the missing documentation is supplied."
+       },
+       "idempotency": {
+        "key_sha256": "be2974546978e3739e6d6da85c4be9f334ce32df2b9fd4b6ff1b55c0d57e9d44",
+        "request_sha256": "61bf0c016ba9e06b41dc91370301227a96797a17a75f7eac80df338a75a6c8dc",
+        "version": 1
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "approved"
+     }
+    ],
+    "facility_id": "facility-a",
+    "facts": {
+     "confidence": 0.86,
+     "denial_reason": "Insufficient documentation",
+     "evidence_refs": [
+      {
+       "doc_id": "denial-letter",
+       "quote": "Authorization denied due to insufficient supporting documentation."
+      }
+     ],
+     "payer": "Example Health Plan",
+     "required_documents": [
+      "signed physician order within 30 days",
+      "progress notes within 30 days"
+     ],
+     "service_requested": "Skilled nursing follow-up"
+    },
+    "findings": {
+     "appeal_basis": null,
+     "conflicts": [],
+     "evidence_refs": [
+      {
+       "doc_id": "notes",
+       "quote": "No signed physician order on file as of submission date."
+      },
+      {
+       "doc_id": "notes",
+       "quote": "Progress notes last updated 02/10/2026, outside 30-day window."
+      }
+     ],
+     "missing_items": [
+      "signed physician order within 30 days",
+      "progress notes within 30 days"
+     ],
+     "should_escalate": false
+    },
+    "is_replay_response": true,
+    "recommendation": {
+     "action_type": "request_missing_documents",
+     "draft_text": "Reviewed text.",
+     "rationale": "The denial is likely to stand until the missing documentation is supplied."
+    },
+    "retrieved_policy_sections": [
+     "Required documentation for authorization: Signed physician order within 30 days of service. Progress notes within 30 days of service.",
+     "Denial appeal basis: Missing documents: request specific missing items, then resubmit."
+    ],
+    "run_id": "run-contract",
+    "status": "approved"
+   },
+   "status_code": 200
+  }
+ },
+ "pending": {
+  "approval_status": {
+   "body": {
+    "approval": "none",
+    "basis": null,
+    "key_matches": null,
+    "reason": null,
+    "run_id": "run-contract"
+   },
+   "status_code": 200
+  },
+  "get": {
+   "body": {
+    "approval_state": {
+     "basis": null,
+     "reason": null,
+     "state": "none"
+    },
+    "approved_by": null,
+    "case_id": "case-002",
+    "documents": [
+     {
+      "doc_id": "denial-letter",
+      "text": "Authorization denied due to insufficient supporting documentation. Required: signed physician order and progress notes within 30 days.",
+      "type": "denial_letter"
+     },
+     {
+      "doc_id": "auth-request",
+      "text": "Requesting approval for skilled nursing follow-up visit. Patient requires skilled nursing support for ongoing care needs.",
+      "type": "auth_request"
+     },
+     {
+      "doc_id": "notes",
+      "text": "No signed physician order on file as of submission date. Progress notes last updated 02/10/2026, outside 30-day window.",
+      "type": "clinical_notes"
+     }
+    ],
+    "events": [
+     {
+      "payload": {
+       "case_id": "case-002",
+       "facility_id": "facility-a",
+       "run_id": "run-contract"
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "run_started"
+     },
+     {
+      "payload": {
+       "documents": [
+        {
+         "doc_id": "denial-letter",
+         "text": "Authorization denied due to insufficient supporting documentation. Required: signed physician order and progress notes within 30 days.",
+         "type": "denial_letter"
+        },
+        {
+         "doc_id": "auth-request",
+         "text": "Requesting approval for skilled nursing follow-up visit. Patient requires skilled nursing support for ongoing care needs.",
+         "type": "auth_request"
+        },
+        {
+         "doc_id": "notes",
+         "text": "No signed physician order on file as of submission date. Progress notes last updated 02/10/2026, outside 30-day window.",
+         "type": "clinical_notes"
+        }
+       ]
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "documents_loaded"
+     },
+     {
+      "payload": {
+       "facts": {
+        "confidence": 0.86,
+        "denial_reason": "Insufficient documentation",
+        "evidence_refs": [
+         {
+          "doc_id": "denial-letter",
+          "quote": "Authorization denied due to insufficient supporting documentation."
+         }
+        ],
+        "payer": "Example Health Plan",
+        "required_documents": [
+         "signed physician order within 30 days",
+         "progress notes within 30 days"
+        ],
+        "service_requested": "Skilled nursing follow-up"
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "facts_extracted"
+     },
+     {
+      "payload": {
+       "retrieved_policy_sections": [
+        "Required documentation for authorization: Signed physician order within 30 days of service. Progress notes within 30 days of service.",
+        "Denial appeal basis: Missing documents: request specific missing items, then resubmit."
+       ]
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "policy_retrieved"
+     },
+     {
+      "payload": {
+       "findings": {
+        "appeal_basis": null,
+        "conflicts": [],
+        "evidence_refs": [
+         {
+          "doc_id": "notes",
+          "quote": "No signed physician order on file as of submission date."
+         },
+         {
+          "doc_id": "notes",
+          "quote": "Progress notes last updated 02/10/2026, outside 30-day window."
+         }
+        ],
+        "missing_items": [
+         "signed physician order within 30 days",
+         "progress notes within 30 days"
+        ],
+        "should_escalate": false
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "analysis_completed"
+     },
+     {
+      "payload": {
+       "recommendation": {
+        "action_type": "request_missing_documents",
+        "draft_text": "Please provide the signed physician order and the most recent progress notes dated within 30 days so we can resubmit the authorization request.",
+        "rationale": "The denial is likely to stand until the missing documentation is supplied."
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "draft_generated"
+     },
+     {
+      "payload": {},
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "approval_requested"
+     }
+    ],
+    "facility_id": "facility-a",
+    "facts": {
+     "confidence": 0.86,
+     "denial_reason": "Insufficient documentation",
+     "evidence_refs": [
+      {
+       "doc_id": "denial-letter",
+       "quote": "Authorization denied due to insufficient supporting documentation."
+      }
+     ],
+     "payer": "Example Health Plan",
+     "required_documents": [
+      "signed physician order within 30 days",
+      "progress notes within 30 days"
+     ],
+     "service_requested": "Skilled nursing follow-up"
+    },
+    "findings": {
+     "appeal_basis": null,
+     "conflicts": [],
+     "evidence_refs": [
+      {
+       "doc_id": "notes",
+       "quote": "No signed physician order on file as of submission date."
+      },
+      {
+       "doc_id": "notes",
+       "quote": "Progress notes last updated 02/10/2026, outside 30-day window."
+      }
+     ],
+     "missing_items": [
+      "signed physician order within 30 days",
+      "progress notes within 30 days"
+     ],
+     "should_escalate": false
+    },
+    "is_replay_response": false,
+    "recommendation": {
+     "action_type": "request_missing_documents",
+     "draft_text": "Please provide the signed physician order and the most recent progress notes dated within 30 days so we can resubmit the authorization request.",
+     "rationale": "The denial is likely to stand until the missing documentation is supplied."
+    },
+    "retrieved_policy_sections": [
+     "Required documentation for authorization: Signed physician order within 30 days of service. Progress notes within 30 days of service.",
+     "Denial appeal basis: Missing documents: request specific missing items, then resubmit."
+    ],
+    "run_id": "run-contract",
+    "status": "approval_requested"
+   },
+   "status_code": 200
+  },
+  "post": {
+   "approval_durability": "confirmed",
+   "body": {
+    "approval_state": {
+     "basis": "automatic",
+     "reason": null,
+     "state": "committed"
+    },
+    "approved_by": "reviewer-1",
+    "case_id": "case-002",
+    "documents": [
+     {
+      "doc_id": "denial-letter",
+      "text": "Authorization denied due to insufficient supporting documentation. Required: signed physician order and progress notes within 30 days.",
+      "type": "denial_letter"
+     },
+     {
+      "doc_id": "auth-request",
+      "text": "Requesting approval for skilled nursing follow-up visit. Patient requires skilled nursing support for ongoing care needs.",
+      "type": "auth_request"
+     },
+     {
+      "doc_id": "notes",
+      "text": "No signed physician order on file as of submission date. Progress notes last updated 02/10/2026, outside 30-day window.",
+      "type": "clinical_notes"
+     }
+    ],
+    "events": [
+     {
+      "payload": {
+       "case_id": "case-002",
+       "facility_id": "facility-a",
+       "run_id": "run-contract"
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "run_started"
+     },
+     {
+      "payload": {
+       "documents": [
+        {
+         "doc_id": "denial-letter",
+         "text": "Authorization denied due to insufficient supporting documentation. Required: signed physician order and progress notes within 30 days.",
+         "type": "denial_letter"
+        },
+        {
+         "doc_id": "auth-request",
+         "text": "Requesting approval for skilled nursing follow-up visit. Patient requires skilled nursing support for ongoing care needs.",
+         "type": "auth_request"
+        },
+        {
+         "doc_id": "notes",
+         "text": "No signed physician order on file as of submission date. Progress notes last updated 02/10/2026, outside 30-day window.",
+         "type": "clinical_notes"
+        }
+       ]
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "documents_loaded"
+     },
+     {
+      "payload": {
+       "facts": {
+        "confidence": 0.86,
+        "denial_reason": "Insufficient documentation",
+        "evidence_refs": [
+         {
+          "doc_id": "denial-letter",
+          "quote": "Authorization denied due to insufficient supporting documentation."
+         }
+        ],
+        "payer": "Example Health Plan",
+        "required_documents": [
+         "signed physician order within 30 days",
+         "progress notes within 30 days"
+        ],
+        "service_requested": "Skilled nursing follow-up"
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "facts_extracted"
+     },
+     {
+      "payload": {
+       "retrieved_policy_sections": [
+        "Required documentation for authorization: Signed physician order within 30 days of service. Progress notes within 30 days of service.",
+        "Denial appeal basis: Missing documents: request specific missing items, then resubmit."
+       ]
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "policy_retrieved"
+     },
+     {
+      "payload": {
+       "findings": {
+        "appeal_basis": null,
+        "conflicts": [],
+        "evidence_refs": [
+         {
+          "doc_id": "notes",
+          "quote": "No signed physician order on file as of submission date."
+         },
+         {
+          "doc_id": "notes",
+          "quote": "Progress notes last updated 02/10/2026, outside 30-day window."
+         }
+        ],
+        "missing_items": [
+         "signed physician order within 30 days",
+         "progress notes within 30 days"
+        ],
+        "should_escalate": false
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "analysis_completed"
+     },
+     {
+      "payload": {
+       "recommendation": {
+        "action_type": "request_missing_documents",
+        "draft_text": "Please provide the signed physician order and the most recent progress notes dated within 30 days so we can resubmit the authorization request.",
+        "rationale": "The denial is likely to stand until the missing documentation is supplied."
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "draft_generated"
+     },
+     {
+      "payload": {},
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "approval_requested"
+     },
+     {
+      "payload": {
+       "approved_by": "reviewer-1",
+       "final_recommendation": {
+        "action_type": "request_missing_documents",
+        "draft_text": "Reviewed text.",
+        "rationale": "The denial is likely to stand until the missing documentation is supplied."
+       },
+       "idempotency": {
+        "key_sha256": "be2974546978e3739e6d6da85c4be9f334ce32df2b9fd4b6ff1b55c0d57e9d44",
+        "request_sha256": "61bf0c016ba9e06b41dc91370301227a96797a17a75f7eac80df338a75a6c8dc",
+        "version": 1
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "approved"
+     }
+    ],
+    "facility_id": "facility-a",
+    "facts": {
+     "confidence": 0.86,
+     "denial_reason": "Insufficient documentation",
+     "evidence_refs": [
+      {
+       "doc_id": "denial-letter",
+       "quote": "Authorization denied due to insufficient supporting documentation."
+      }
+     ],
+     "payer": "Example Health Plan",
+     "required_documents": [
+      "signed physician order within 30 days",
+      "progress notes within 30 days"
+     ],
+     "service_requested": "Skilled nursing follow-up"
+    },
+    "findings": {
+     "appeal_basis": null,
+     "conflicts": [],
+     "evidence_refs": [
+      {
+       "doc_id": "notes",
+       "quote": "No signed physician order on file as of submission date."
+      },
+      {
+       "doc_id": "notes",
+       "quote": "Progress notes last updated 02/10/2026, outside 30-day window."
+      }
+     ],
+     "missing_items": [
+      "signed physician order within 30 days",
+      "progress notes within 30 days"
+     ],
+     "should_escalate": false
+    },
+    "is_replay_response": false,
+    "recommendation": {
+     "action_type": "request_missing_documents",
+     "draft_text": "Reviewed text.",
+     "rationale": "The denial is likely to stand until the missing documentation is supplied."
+    },
+    "retrieved_policy_sections": [
+     "Required documentation for authorization: Signed physician order within 30 days of service. Progress notes within 30 days of service.",
+     "Denial appeal basis: Missing documents: request specific missing items, then resubmit."
+    ],
+    "run_id": "run-contract",
+    "status": "approved"
+   },
+   "status_code": 200
+  },
+  "replay": {
+   "body": {
+    "approval_state": {
+     "basis": null,
+     "reason": null,
+     "state": "none"
+    },
+    "approved_by": null,
+    "case_id": "case-002",
+    "documents": [
+     {
+      "doc_id": "denial-letter",
+      "text": "Authorization denied due to insufficient supporting documentation. Required: signed physician order and progress notes within 30 days.",
+      "type": "denial_letter"
+     },
+     {
+      "doc_id": "auth-request",
+      "text": "Requesting approval for skilled nursing follow-up visit. Patient requires skilled nursing support for ongoing care needs.",
+      "type": "auth_request"
+     },
+     {
+      "doc_id": "notes",
+      "text": "No signed physician order on file as of submission date. Progress notes last updated 02/10/2026, outside 30-day window.",
+      "type": "clinical_notes"
+     }
+    ],
+    "events": [
+     {
+      "payload": {
+       "case_id": "case-002",
+       "facility_id": "facility-a",
+       "run_id": "run-contract"
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "run_started"
+     },
+     {
+      "payload": {
+       "documents": [
+        {
+         "doc_id": "denial-letter",
+         "text": "Authorization denied due to insufficient supporting documentation. Required: signed physician order and progress notes within 30 days.",
+         "type": "denial_letter"
+        },
+        {
+         "doc_id": "auth-request",
+         "text": "Requesting approval for skilled nursing follow-up visit. Patient requires skilled nursing support for ongoing care needs.",
+         "type": "auth_request"
+        },
+        {
+         "doc_id": "notes",
+         "text": "No signed physician order on file as of submission date. Progress notes last updated 02/10/2026, outside 30-day window.",
+         "type": "clinical_notes"
+        }
+       ]
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "documents_loaded"
+     },
+     {
+      "payload": {
+       "facts": {
+        "confidence": 0.86,
+        "denial_reason": "Insufficient documentation",
+        "evidence_refs": [
+         {
+          "doc_id": "denial-letter",
+          "quote": "Authorization denied due to insufficient supporting documentation."
+         }
+        ],
+        "payer": "Example Health Plan",
+        "required_documents": [
+         "signed physician order within 30 days",
+         "progress notes within 30 days"
+        ],
+        "service_requested": "Skilled nursing follow-up"
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "facts_extracted"
+     },
+     {
+      "payload": {
+       "retrieved_policy_sections": [
+        "Required documentation for authorization: Signed physician order within 30 days of service. Progress notes within 30 days of service.",
+        "Denial appeal basis: Missing documents: request specific missing items, then resubmit."
+       ]
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "policy_retrieved"
+     },
+     {
+      "payload": {
+       "findings": {
+        "appeal_basis": null,
+        "conflicts": [],
+        "evidence_refs": [
+         {
+          "doc_id": "notes",
+          "quote": "No signed physician order on file as of submission date."
+         },
+         {
+          "doc_id": "notes",
+          "quote": "Progress notes last updated 02/10/2026, outside 30-day window."
+         }
+        ],
+        "missing_items": [
+         "signed physician order within 30 days",
+         "progress notes within 30 days"
+        ],
+        "should_escalate": false
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "analysis_completed"
+     },
+     {
+      "payload": {
+       "recommendation": {
+        "action_type": "request_missing_documents",
+        "draft_text": "Please provide the signed physician order and the most recent progress notes dated within 30 days so we can resubmit the authorization request.",
+        "rationale": "The denial is likely to stand until the missing documentation is supplied."
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "draft_generated"
+     },
+     {
+      "payload": {},
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "approval_requested"
+     }
+    ],
+    "facility_id": "facility-a",
+    "facts": {
+     "confidence": 0.86,
+     "denial_reason": "Insufficient documentation",
+     "evidence_refs": [
+      {
+       "doc_id": "denial-letter",
+       "quote": "Authorization denied due to insufficient supporting documentation."
+      }
+     ],
+     "payer": "Example Health Plan",
+     "required_documents": [
+      "signed physician order within 30 days",
+      "progress notes within 30 days"
+     ],
+     "service_requested": "Skilled nursing follow-up"
+    },
+    "findings": {
+     "appeal_basis": null,
+     "conflicts": [],
+     "evidence_refs": [
+      {
+       "doc_id": "notes",
+       "quote": "No signed physician order on file as of submission date."
+      },
+      {
+       "doc_id": "notes",
+       "quote": "Progress notes last updated 02/10/2026, outside 30-day window."
+      }
+     ],
+     "missing_items": [
+      "signed physician order within 30 days",
+      "progress notes within 30 days"
+     ],
+     "should_escalate": false
+    },
+    "is_replay_response": true,
+    "recommendation": {
+     "action_type": "request_missing_documents",
+     "draft_text": "Please provide the signed physician order and the most recent progress notes dated within 30 days so we can resubmit the authorization request.",
+     "rationale": "The denial is likely to stand until the missing documentation is supplied."
+    },
+    "retrieved_policy_sections": [
+     "Required documentation for authorization: Signed physician order within 30 days of service. Progress notes within 30 days of service.",
+     "Denial appeal basis: Missing documents: request specific missing items, then resubmit."
+    ],
+    "run_id": "run-contract",
+    "status": "approval_requested"
+   },
+   "status_code": 200
+  }
+ },
+ "unresolved_with_event": {
+  "approval_status": {
+   "body": {
+    "approval": "unresolved",
+    "basis": null,
+    "key_matches": true,
+    "reason": "approval_unconfirmed",
+    "run_id": "run-contract"
+   },
+   "status_code": 200
+  },
+  "get": {
+   "body": {
+    "approval_state": {
+     "basis": null,
+     "reason": "approval_unconfirmed",
+     "state": "unresolved"
+    },
+    "approved_by": "reviewer-1",
+    "case_id": "case-002",
+    "documents": [
+     {
+      "doc_id": "denial-letter",
+      "text": "Authorization denied due to insufficient supporting documentation. Required: signed physician order and progress notes within 30 days.",
+      "type": "denial_letter"
+     },
+     {
+      "doc_id": "auth-request",
+      "text": "Requesting approval for skilled nursing follow-up visit. Patient requires skilled nursing support for ongoing care needs.",
+      "type": "auth_request"
+     },
+     {
+      "doc_id": "notes",
+      "text": "No signed physician order on file as of submission date. Progress notes last updated 02/10/2026, outside 30-day window.",
+      "type": "clinical_notes"
+     }
+    ],
+    "events": [
+     {
+      "payload": {
+       "case_id": "case-002",
+       "facility_id": "facility-a",
+       "run_id": "run-contract"
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "run_started"
+     },
+     {
+      "payload": {
+       "documents": [
+        {
+         "doc_id": "denial-letter",
+         "text": "Authorization denied due to insufficient supporting documentation. Required: signed physician order and progress notes within 30 days.",
+         "type": "denial_letter"
+        },
+        {
+         "doc_id": "auth-request",
+         "text": "Requesting approval for skilled nursing follow-up visit. Patient requires skilled nursing support for ongoing care needs.",
+         "type": "auth_request"
+        },
+        {
+         "doc_id": "notes",
+         "text": "No signed physician order on file as of submission date. Progress notes last updated 02/10/2026, outside 30-day window.",
+         "type": "clinical_notes"
+        }
+       ]
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "documents_loaded"
+     },
+     {
+      "payload": {
+       "facts": {
+        "confidence": 0.86,
+        "denial_reason": "Insufficient documentation",
+        "evidence_refs": [
+         {
+          "doc_id": "denial-letter",
+          "quote": "Authorization denied due to insufficient supporting documentation."
+         }
+        ],
+        "payer": "Example Health Plan",
+        "required_documents": [
+         "signed physician order within 30 days",
+         "progress notes within 30 days"
+        ],
+        "service_requested": "Skilled nursing follow-up"
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "facts_extracted"
+     },
+     {
+      "payload": {
+       "retrieved_policy_sections": [
+        "Required documentation for authorization: Signed physician order within 30 days of service. Progress notes within 30 days of service.",
+        "Denial appeal basis: Missing documents: request specific missing items, then resubmit."
+       ]
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "policy_retrieved"
+     },
+     {
+      "payload": {
+       "findings": {
+        "appeal_basis": null,
+        "conflicts": [],
+        "evidence_refs": [
+         {
+          "doc_id": "notes",
+          "quote": "No signed physician order on file as of submission date."
+         },
+         {
+          "doc_id": "notes",
+          "quote": "Progress notes last updated 02/10/2026, outside 30-day window."
+         }
+        ],
+        "missing_items": [
+         "signed physician order within 30 days",
+         "progress notes within 30 days"
+        ],
+        "should_escalate": false
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "analysis_completed"
+     },
+     {
+      "payload": {
+       "recommendation": {
+        "action_type": "request_missing_documents",
+        "draft_text": "Please provide the signed physician order and the most recent progress notes dated within 30 days so we can resubmit the authorization request.",
+        "rationale": "The denial is likely to stand until the missing documentation is supplied."
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "draft_generated"
+     },
+     {
+      "payload": {},
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "approval_requested"
+     },
+     {
+      "payload": {
+       "approved_by": "reviewer-1",
+       "final_recommendation": {
+        "action_type": "request_missing_documents",
+        "draft_text": "Reviewed text.",
+        "rationale": "The denial is likely to stand until the missing documentation is supplied."
+       },
+       "idempotency": {
+        "key_sha256": "be2974546978e3739e6d6da85c4be9f334ce32df2b9fd4b6ff1b55c0d57e9d44",
+        "request_sha256": "61bf0c016ba9e06b41dc91370301227a96797a17a75f7eac80df338a75a6c8dc",
+        "version": 1
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "approved"
+     }
+    ],
+    "facility_id": "facility-a",
+    "facts": {
+     "confidence": 0.86,
+     "denial_reason": "Insufficient documentation",
+     "evidence_refs": [
+      {
+       "doc_id": "denial-letter",
+       "quote": "Authorization denied due to insufficient supporting documentation."
+      }
+     ],
+     "payer": "Example Health Plan",
+     "required_documents": [
+      "signed physician order within 30 days",
+      "progress notes within 30 days"
+     ],
+     "service_requested": "Skilled nursing follow-up"
+    },
+    "findings": {
+     "appeal_basis": null,
+     "conflicts": [],
+     "evidence_refs": [
+      {
+       "doc_id": "notes",
+       "quote": "No signed physician order on file as of submission date."
+      },
+      {
+       "doc_id": "notes",
+       "quote": "Progress notes last updated 02/10/2026, outside 30-day window."
+      }
+     ],
+     "missing_items": [
+      "signed physician order within 30 days",
+      "progress notes within 30 days"
+     ],
+     "should_escalate": false
+    },
+    "is_replay_response": false,
+    "recommendation": {
+     "action_type": "request_missing_documents",
+     "draft_text": "Reviewed text.",
+     "rationale": "The denial is likely to stand until the missing documentation is supplied."
+    },
+    "retrieved_policy_sections": [
+     "Required documentation for authorization: Signed physician order within 30 days of service. Progress notes within 30 days of service.",
+     "Denial appeal basis: Missing documents: request specific missing items, then resubmit."
+    ],
+    "run_id": "run-contract",
+    "status": "approved"
+   },
+   "status_code": 200
+  },
+  "post": {
+   "approval_durability": null,
+   "body": {
+    "detail": "Approval durability is not confirmed. Do not retry, and do not treat a later success as confirmation. An operator must verify durability and resolve this run.",
+    "outcome": "unresolved",
+    "reason": "approval_unconfirmed",
+    "retry": "operator"
+   },
+   "status_code": 503
+  },
+  "replay": {
+   "body": {
+    "approval_state": {
+     "basis": null,
+     "reason": "approval_unconfirmed",
+     "state": "unresolved"
+    },
+    "approved_by": "reviewer-1",
+    "case_id": "case-002",
+    "documents": [
+     {
+      "doc_id": "denial-letter",
+      "text": "Authorization denied due to insufficient supporting documentation. Required: signed physician order and progress notes within 30 days.",
+      "type": "denial_letter"
+     },
+     {
+      "doc_id": "auth-request",
+      "text": "Requesting approval for skilled nursing follow-up visit. Patient requires skilled nursing support for ongoing care needs.",
+      "type": "auth_request"
+     },
+     {
+      "doc_id": "notes",
+      "text": "No signed physician order on file as of submission date. Progress notes last updated 02/10/2026, outside 30-day window.",
+      "type": "clinical_notes"
+     }
+    ],
+    "events": [
+     {
+      "payload": {
+       "case_id": "case-002",
+       "facility_id": "facility-a",
+       "run_id": "run-contract"
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "run_started"
+     },
+     {
+      "payload": {
+       "documents": [
+        {
+         "doc_id": "denial-letter",
+         "text": "Authorization denied due to insufficient supporting documentation. Required: signed physician order and progress notes within 30 days.",
+         "type": "denial_letter"
+        },
+        {
+         "doc_id": "auth-request",
+         "text": "Requesting approval for skilled nursing follow-up visit. Patient requires skilled nursing support for ongoing care needs.",
+         "type": "auth_request"
+        },
+        {
+         "doc_id": "notes",
+         "text": "No signed physician order on file as of submission date. Progress notes last updated 02/10/2026, outside 30-day window.",
+         "type": "clinical_notes"
+        }
+       ]
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "documents_loaded"
+     },
+     {
+      "payload": {
+       "facts": {
+        "confidence": 0.86,
+        "denial_reason": "Insufficient documentation",
+        "evidence_refs": [
+         {
+          "doc_id": "denial-letter",
+          "quote": "Authorization denied due to insufficient supporting documentation."
+         }
+        ],
+        "payer": "Example Health Plan",
+        "required_documents": [
+         "signed physician order within 30 days",
+         "progress notes within 30 days"
+        ],
+        "service_requested": "Skilled nursing follow-up"
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "facts_extracted"
+     },
+     {
+      "payload": {
+       "retrieved_policy_sections": [
+        "Required documentation for authorization: Signed physician order within 30 days of service. Progress notes within 30 days of service.",
+        "Denial appeal basis: Missing documents: request specific missing items, then resubmit."
+       ]
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "policy_retrieved"
+     },
+     {
+      "payload": {
+       "findings": {
+        "appeal_basis": null,
+        "conflicts": [],
+        "evidence_refs": [
+         {
+          "doc_id": "notes",
+          "quote": "No signed physician order on file as of submission date."
+         },
+         {
+          "doc_id": "notes",
+          "quote": "Progress notes last updated 02/10/2026, outside 30-day window."
+         }
+        ],
+        "missing_items": [
+         "signed physician order within 30 days",
+         "progress notes within 30 days"
+        ],
+        "should_escalate": false
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "analysis_completed"
+     },
+     {
+      "payload": {
+       "recommendation": {
+        "action_type": "request_missing_documents",
+        "draft_text": "Please provide the signed physician order and the most recent progress notes dated within 30 days so we can resubmit the authorization request.",
+        "rationale": "The denial is likely to stand until the missing documentation is supplied."
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "draft_generated"
+     },
+     {
+      "payload": {},
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "approval_requested"
+     },
+     {
+      "payload": {
+       "approved_by": "reviewer-1",
+       "final_recommendation": {
+        "action_type": "request_missing_documents",
+        "draft_text": "Reviewed text.",
+        "rationale": "The denial is likely to stand until the missing documentation is supplied."
+       },
+       "idempotency": {
+        "key_sha256": "be2974546978e3739e6d6da85c4be9f334ce32df2b9fd4b6ff1b55c0d57e9d44",
+        "request_sha256": "61bf0c016ba9e06b41dc91370301227a96797a17a75f7eac80df338a75a6c8dc",
+        "version": 1
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "approved"
+     }
+    ],
+    "facility_id": "facility-a",
+    "facts": {
+     "confidence": 0.86,
+     "denial_reason": "Insufficient documentation",
+     "evidence_refs": [
+      {
+       "doc_id": "denial-letter",
+       "quote": "Authorization denied due to insufficient supporting documentation."
+      }
+     ],
+     "payer": "Example Health Plan",
+     "required_documents": [
+      "signed physician order within 30 days",
+      "progress notes within 30 days"
+     ],
+     "service_requested": "Skilled nursing follow-up"
+    },
+    "findings": {
+     "appeal_basis": null,
+     "conflicts": [],
+     "evidence_refs": [
+      {
+       "doc_id": "notes",
+       "quote": "No signed physician order on file as of submission date."
+      },
+      {
+       "doc_id": "notes",
+       "quote": "Progress notes last updated 02/10/2026, outside 30-day window."
+      }
+     ],
+     "missing_items": [
+      "signed physician order within 30 days",
+      "progress notes within 30 days"
+     ],
+     "should_escalate": false
+    },
+    "is_replay_response": true,
+    "recommendation": {
+     "action_type": "request_missing_documents",
+     "draft_text": "Reviewed text.",
+     "rationale": "The denial is likely to stand until the missing documentation is supplied."
+    },
+    "retrieved_policy_sections": [
+     "Required documentation for authorization: Signed physician order within 30 days of service. Progress notes within 30 days of service.",
+     "Denial appeal basis: Missing documents: request specific missing items, then resubmit."
+    ],
+    "run_id": "run-contract",
+    "status": "approved"
+   },
+   "status_code": 200
+  }
+ },
+ "unresolved_without_event": {
+  "approval_status": {
+   "body": {
+    "approval": "unresolved",
+    "basis": null,
+    "key_matches": true,
+    "reason": "approval_attempt_open",
+    "run_id": "run-contract"
+   },
+   "status_code": 200
+  },
+  "get": {
+   "body": {
+    "approval_state": {
+     "basis": null,
+     "reason": "approval_attempt_open",
+     "state": "unresolved"
+    },
+    "approved_by": null,
+    "case_id": "case-002",
+    "documents": [
+     {
+      "doc_id": "denial-letter",
+      "text": "Authorization denied due to insufficient supporting documentation. Required: signed physician order and progress notes within 30 days.",
+      "type": "denial_letter"
+     },
+     {
+      "doc_id": "auth-request",
+      "text": "Requesting approval for skilled nursing follow-up visit. Patient requires skilled nursing support for ongoing care needs.",
+      "type": "auth_request"
+     },
+     {
+      "doc_id": "notes",
+      "text": "No signed physician order on file as of submission date. Progress notes last updated 02/10/2026, outside 30-day window.",
+      "type": "clinical_notes"
+     }
+    ],
+    "events": [
+     {
+      "payload": {
+       "case_id": "case-002",
+       "facility_id": "facility-a",
+       "run_id": "run-contract"
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "run_started"
+     },
+     {
+      "payload": {
+       "documents": [
+        {
+         "doc_id": "denial-letter",
+         "text": "Authorization denied due to insufficient supporting documentation. Required: signed physician order and progress notes within 30 days.",
+         "type": "denial_letter"
+        },
+        {
+         "doc_id": "auth-request",
+         "text": "Requesting approval for skilled nursing follow-up visit. Patient requires skilled nursing support for ongoing care needs.",
+         "type": "auth_request"
+        },
+        {
+         "doc_id": "notes",
+         "text": "No signed physician order on file as of submission date. Progress notes last updated 02/10/2026, outside 30-day window.",
+         "type": "clinical_notes"
+        }
+       ]
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "documents_loaded"
+     },
+     {
+      "payload": {
+       "facts": {
+        "confidence": 0.86,
+        "denial_reason": "Insufficient documentation",
+        "evidence_refs": [
+         {
+          "doc_id": "denial-letter",
+          "quote": "Authorization denied due to insufficient supporting documentation."
+         }
+        ],
+        "payer": "Example Health Plan",
+        "required_documents": [
+         "signed physician order within 30 days",
+         "progress notes within 30 days"
+        ],
+        "service_requested": "Skilled nursing follow-up"
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "facts_extracted"
+     },
+     {
+      "payload": {
+       "retrieved_policy_sections": [
+        "Required documentation for authorization: Signed physician order within 30 days of service. Progress notes within 30 days of service.",
+        "Denial appeal basis: Missing documents: request specific missing items, then resubmit."
+       ]
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "policy_retrieved"
+     },
+     {
+      "payload": {
+       "findings": {
+        "appeal_basis": null,
+        "conflicts": [],
+        "evidence_refs": [
+         {
+          "doc_id": "notes",
+          "quote": "No signed physician order on file as of submission date."
+         },
+         {
+          "doc_id": "notes",
+          "quote": "Progress notes last updated 02/10/2026, outside 30-day window."
+         }
+        ],
+        "missing_items": [
+         "signed physician order within 30 days",
+         "progress notes within 30 days"
+        ],
+        "should_escalate": false
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "analysis_completed"
+     },
+     {
+      "payload": {
+       "recommendation": {
+        "action_type": "request_missing_documents",
+        "draft_text": "Please provide the signed physician order and the most recent progress notes dated within 30 days so we can resubmit the authorization request.",
+        "rationale": "The denial is likely to stand until the missing documentation is supplied."
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "draft_generated"
+     },
+     {
+      "payload": {},
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "approval_requested"
+     }
+    ],
+    "facility_id": "facility-a",
+    "facts": {
+     "confidence": 0.86,
+     "denial_reason": "Insufficient documentation",
+     "evidence_refs": [
+      {
+       "doc_id": "denial-letter",
+       "quote": "Authorization denied due to insufficient supporting documentation."
+      }
+     ],
+     "payer": "Example Health Plan",
+     "required_documents": [
+      "signed physician order within 30 days",
+      "progress notes within 30 days"
+     ],
+     "service_requested": "Skilled nursing follow-up"
+    },
+    "findings": {
+     "appeal_basis": null,
+     "conflicts": [],
+     "evidence_refs": [
+      {
+       "doc_id": "notes",
+       "quote": "No signed physician order on file as of submission date."
+      },
+      {
+       "doc_id": "notes",
+       "quote": "Progress notes last updated 02/10/2026, outside 30-day window."
+      }
+     ],
+     "missing_items": [
+      "signed physician order within 30 days",
+      "progress notes within 30 days"
+     ],
+     "should_escalate": false
+    },
+    "is_replay_response": false,
+    "recommendation": {
+     "action_type": "request_missing_documents",
+     "draft_text": "Please provide the signed physician order and the most recent progress notes dated within 30 days so we can resubmit the authorization request.",
+     "rationale": "The denial is likely to stand until the missing documentation is supplied."
+    },
+    "retrieved_policy_sections": [
+     "Required documentation for authorization: Signed physician order within 30 days of service. Progress notes within 30 days of service.",
+     "Denial appeal basis: Missing documents: request specific missing items, then resubmit."
+    ],
+    "run_id": "run-contract",
+    "status": "approval_requested"
+   },
+   "status_code": 200
+  },
+  "post": {
+   "approval_durability": null,
+   "body": {
+    "detail": "Approval durability is not confirmed. Do not retry, and do not treat a later success as confirmation. An operator must verify durability and resolve this run.",
+    "outcome": "unresolved",
+    "reason": "approval_attempt_open",
+    "retry": "operator"
+   },
+   "status_code": 503
+  },
+  "replay": {
+   "body": {
+    "approval_state": {
+     "basis": null,
+     "reason": "approval_attempt_open",
+     "state": "unresolved"
+    },
+    "approved_by": null,
+    "case_id": "case-002",
+    "documents": [
+     {
+      "doc_id": "denial-letter",
+      "text": "Authorization denied due to insufficient supporting documentation. Required: signed physician order and progress notes within 30 days.",
+      "type": "denial_letter"
+     },
+     {
+      "doc_id": "auth-request",
+      "text": "Requesting approval for skilled nursing follow-up visit. Patient requires skilled nursing support for ongoing care needs.",
+      "type": "auth_request"
+     },
+     {
+      "doc_id": "notes",
+      "text": "No signed physician order on file as of submission date. Progress notes last updated 02/10/2026, outside 30-day window.",
+      "type": "clinical_notes"
+     }
+    ],
+    "events": [
+     {
+      "payload": {
+       "case_id": "case-002",
+       "facility_id": "facility-a",
+       "run_id": "run-contract"
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "run_started"
+     },
+     {
+      "payload": {
+       "documents": [
+        {
+         "doc_id": "denial-letter",
+         "text": "Authorization denied due to insufficient supporting documentation. Required: signed physician order and progress notes within 30 days.",
+         "type": "denial_letter"
+        },
+        {
+         "doc_id": "auth-request",
+         "text": "Requesting approval for skilled nursing follow-up visit. Patient requires skilled nursing support for ongoing care needs.",
+         "type": "auth_request"
+        },
+        {
+         "doc_id": "notes",
+         "text": "No signed physician order on file as of submission date. Progress notes last updated 02/10/2026, outside 30-day window.",
+         "type": "clinical_notes"
+        }
+       ]
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "documents_loaded"
+     },
+     {
+      "payload": {
+       "facts": {
+        "confidence": 0.86,
+        "denial_reason": "Insufficient documentation",
+        "evidence_refs": [
+         {
+          "doc_id": "denial-letter",
+          "quote": "Authorization denied due to insufficient supporting documentation."
+         }
+        ],
+        "payer": "Example Health Plan",
+        "required_documents": [
+         "signed physician order within 30 days",
+         "progress notes within 30 days"
+        ],
+        "service_requested": "Skilled nursing follow-up"
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "facts_extracted"
+     },
+     {
+      "payload": {
+       "retrieved_policy_sections": [
+        "Required documentation for authorization: Signed physician order within 30 days of service. Progress notes within 30 days of service.",
+        "Denial appeal basis: Missing documents: request specific missing items, then resubmit."
+       ]
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "policy_retrieved"
+     },
+     {
+      "payload": {
+       "findings": {
+        "appeal_basis": null,
+        "conflicts": [],
+        "evidence_refs": [
+         {
+          "doc_id": "notes",
+          "quote": "No signed physician order on file as of submission date."
+         },
+         {
+          "doc_id": "notes",
+          "quote": "Progress notes last updated 02/10/2026, outside 30-day window."
+         }
+        ],
+        "missing_items": [
+         "signed physician order within 30 days",
+         "progress notes within 30 days"
+        ],
+        "should_escalate": false
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "analysis_completed"
+     },
+     {
+      "payload": {
+       "recommendation": {
+        "action_type": "request_missing_documents",
+        "draft_text": "Please provide the signed physician order and the most recent progress notes dated within 30 days so we can resubmit the authorization request.",
+        "rationale": "The denial is likely to stand until the missing documentation is supplied."
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "draft_generated"
+     },
+     {
+      "payload": {},
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "approval_requested"
+     }
+    ],
+    "facility_id": "facility-a",
+    "facts": {
+     "confidence": 0.86,
+     "denial_reason": "Insufficient documentation",
+     "evidence_refs": [
+      {
+       "doc_id": "denial-letter",
+       "quote": "Authorization denied due to insufficient supporting documentation."
+      }
+     ],
+     "payer": "Example Health Plan",
+     "required_documents": [
+      "signed physician order within 30 days",
+      "progress notes within 30 days"
+     ],
+     "service_requested": "Skilled nursing follow-up"
+    },
+    "findings": {
+     "appeal_basis": null,
+     "conflicts": [],
+     "evidence_refs": [
+      {
+       "doc_id": "notes",
+       "quote": "No signed physician order on file as of submission date."
+      },
+      {
+       "doc_id": "notes",
+       "quote": "Progress notes last updated 02/10/2026, outside 30-day window."
+      }
+     ],
+     "missing_items": [
+      "signed physician order within 30 days",
+      "progress notes within 30 days"
+     ],
+     "should_escalate": false
+    },
+    "is_replay_response": true,
+    "recommendation": {
+     "action_type": "request_missing_documents",
+     "draft_text": "Please provide the signed physician order and the most recent progress notes dated within 30 days so we can resubmit the authorization request.",
+     "rationale": "The denial is likely to stand until the missing documentation is supplied."
+    },
+    "retrieved_policy_sections": [
+     "Required documentation for authorization: Signed physician order within 30 days of service. Progress notes within 30 days of service.",
+     "Denial appeal basis: Missing documents: request specific missing items, then resubmit."
+    ],
+    "run_id": "run-contract",
+    "status": "approval_requested"
+   },
+   "status_code": 200
+  }
+ },
+ "unsafe_mismatch": {
+  "approval_status": {
+   "body": {
+    "approval": "unsafe_history",
+    "basis": null,
+    "key_matches": true,
+    "reason": "approval_record_mismatch",
+    "run_id": "run-contract"
+   },
+   "status_code": 200
+  },
+  "get": {
+   "body": {
+    "approval_state": {
+     "basis": null,
+     "reason": "approval_record_mismatch",
+     "state": "unsafe_history"
+    },
+    "approved_by": "reviewer-1",
+    "case_id": "case-002",
+    "documents": [
+     {
+      "doc_id": "denial-letter",
+      "text": "Authorization denied due to insufficient supporting documentation. Required: signed physician order and progress notes within 30 days.",
+      "type": "denial_letter"
+     },
+     {
+      "doc_id": "auth-request",
+      "text": "Requesting approval for skilled nursing follow-up visit. Patient requires skilled nursing support for ongoing care needs.",
+      "type": "auth_request"
+     },
+     {
+      "doc_id": "notes",
+      "text": "No signed physician order on file as of submission date. Progress notes last updated 02/10/2026, outside 30-day window.",
+      "type": "clinical_notes"
+     }
+    ],
+    "events": [
+     {
+      "payload": {
+       "case_id": "case-002",
+       "facility_id": "facility-a",
+       "run_id": "run-contract"
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "run_started"
+     },
+     {
+      "payload": {
+       "documents": [
+        {
+         "doc_id": "denial-letter",
+         "text": "Authorization denied due to insufficient supporting documentation. Required: signed physician order and progress notes within 30 days.",
+         "type": "denial_letter"
+        },
+        {
+         "doc_id": "auth-request",
+         "text": "Requesting approval for skilled nursing follow-up visit. Patient requires skilled nursing support for ongoing care needs.",
+         "type": "auth_request"
+        },
+        {
+         "doc_id": "notes",
+         "text": "No signed physician order on file as of submission date. Progress notes last updated 02/10/2026, outside 30-day window.",
+         "type": "clinical_notes"
+        }
+       ]
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "documents_loaded"
+     },
+     {
+      "payload": {
+       "facts": {
+        "confidence": 0.86,
+        "denial_reason": "Insufficient documentation",
+        "evidence_refs": [
+         {
+          "doc_id": "denial-letter",
+          "quote": "Authorization denied due to insufficient supporting documentation."
+         }
+        ],
+        "payer": "Example Health Plan",
+        "required_documents": [
+         "signed physician order within 30 days",
+         "progress notes within 30 days"
+        ],
+        "service_requested": "Skilled nursing follow-up"
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "facts_extracted"
+     },
+     {
+      "payload": {
+       "retrieved_policy_sections": [
+        "Required documentation for authorization: Signed physician order within 30 days of service. Progress notes within 30 days of service.",
+        "Denial appeal basis: Missing documents: request specific missing items, then resubmit."
+       ]
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "policy_retrieved"
+     },
+     {
+      "payload": {
+       "findings": {
+        "appeal_basis": null,
+        "conflicts": [],
+        "evidence_refs": [
+         {
+          "doc_id": "notes",
+          "quote": "No signed physician order on file as of submission date."
+         },
+         {
+          "doc_id": "notes",
+          "quote": "Progress notes last updated 02/10/2026, outside 30-day window."
+         }
+        ],
+        "missing_items": [
+         "signed physician order within 30 days",
+         "progress notes within 30 days"
+        ],
+        "should_escalate": false
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "analysis_completed"
+     },
+     {
+      "payload": {
+       "recommendation": {
+        "action_type": "request_missing_documents",
+        "draft_text": "Please provide the signed physician order and the most recent progress notes dated within 30 days so we can resubmit the authorization request.",
+        "rationale": "The denial is likely to stand until the missing documentation is supplied."
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "draft_generated"
+     },
+     {
+      "payload": {},
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "approval_requested"
+     },
+     {
+      "payload": {
+       "approved_by": "reviewer-1",
+       "final_recommendation": {
+        "action_type": "request_missing_documents",
+        "draft_text": "Reviewed text.",
+        "rationale": "The denial is likely to stand until the missing documentation is supplied."
+       },
+       "idempotency": {
+        "key_sha256": "be2974546978e3739e6d6da85c4be9f334ce32df2b9fd4b6ff1b55c0d57e9d44",
+        "request_sha256": "61bf0c016ba9e06b41dc91370301227a96797a17a75f7eac80df338a75a6c8dc",
+        "version": 1
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "approved"
+     }
+    ],
+    "facility_id": "facility-a",
+    "facts": {
+     "confidence": 0.86,
+     "denial_reason": "Insufficient documentation",
+     "evidence_refs": [
+      {
+       "doc_id": "denial-letter",
+       "quote": "Authorization denied due to insufficient supporting documentation."
+      }
+     ],
+     "payer": "Example Health Plan",
+     "required_documents": [
+      "signed physician order within 30 days",
+      "progress notes within 30 days"
+     ],
+     "service_requested": "Skilled nursing follow-up"
+    },
+    "findings": {
+     "appeal_basis": null,
+     "conflicts": [],
+     "evidence_refs": [
+      {
+       "doc_id": "notes",
+       "quote": "No signed physician order on file as of submission date."
+      },
+      {
+       "doc_id": "notes",
+       "quote": "Progress notes last updated 02/10/2026, outside 30-day window."
+      }
+     ],
+     "missing_items": [
+      "signed physician order within 30 days",
+      "progress notes within 30 days"
+     ],
+     "should_escalate": false
+    },
+    "is_replay_response": false,
+    "recommendation": {
+     "action_type": "request_missing_documents",
+     "draft_text": "Reviewed text.",
+     "rationale": "The denial is likely to stand until the missing documentation is supplied."
+    },
+    "retrieved_policy_sections": [
+     "Required documentation for authorization: Signed physician order within 30 days of service. Progress notes within 30 days of service.",
+     "Denial appeal basis: Missing documents: request specific missing items, then resubmit."
+    ],
+    "run_id": "run-contract",
+    "status": "approved"
+   },
+   "status_code": 200
+  },
+  "post": {
+   "approval_durability": null,
+   "body": {
+    "detail": "Persisted audit history is not safe to approve; operator recovery is required.",
+    "outcome": "conflict",
+    "reason": "approval_record_mismatch",
+    "retry": "operator"
+   },
+   "status_code": 409
+  },
+  "replay": {
+   "body": {
+    "approval_state": {
+     "basis": null,
+     "reason": "approval_record_mismatch",
+     "state": "unsafe_history"
+    },
+    "approved_by": "reviewer-1",
+    "case_id": "case-002",
+    "documents": [
+     {
+      "doc_id": "denial-letter",
+      "text": "Authorization denied due to insufficient supporting documentation. Required: signed physician order and progress notes within 30 days.",
+      "type": "denial_letter"
+     },
+     {
+      "doc_id": "auth-request",
+      "text": "Requesting approval for skilled nursing follow-up visit. Patient requires skilled nursing support for ongoing care needs.",
+      "type": "auth_request"
+     },
+     {
+      "doc_id": "notes",
+      "text": "No signed physician order on file as of submission date. Progress notes last updated 02/10/2026, outside 30-day window.",
+      "type": "clinical_notes"
+     }
+    ],
+    "events": [
+     {
+      "payload": {
+       "case_id": "case-002",
+       "facility_id": "facility-a",
+       "run_id": "run-contract"
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "run_started"
+     },
+     {
+      "payload": {
+       "documents": [
+        {
+         "doc_id": "denial-letter",
+         "text": "Authorization denied due to insufficient supporting documentation. Required: signed physician order and progress notes within 30 days.",
+         "type": "denial_letter"
+        },
+        {
+         "doc_id": "auth-request",
+         "text": "Requesting approval for skilled nursing follow-up visit. Patient requires skilled nursing support for ongoing care needs.",
+         "type": "auth_request"
+        },
+        {
+         "doc_id": "notes",
+         "text": "No signed physician order on file as of submission date. Progress notes last updated 02/10/2026, outside 30-day window.",
+         "type": "clinical_notes"
+        }
+       ]
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "documents_loaded"
+     },
+     {
+      "payload": {
+       "facts": {
+        "confidence": 0.86,
+        "denial_reason": "Insufficient documentation",
+        "evidence_refs": [
+         {
+          "doc_id": "denial-letter",
+          "quote": "Authorization denied due to insufficient supporting documentation."
+         }
+        ],
+        "payer": "Example Health Plan",
+        "required_documents": [
+         "signed physician order within 30 days",
+         "progress notes within 30 days"
+        ],
+        "service_requested": "Skilled nursing follow-up"
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "facts_extracted"
+     },
+     {
+      "payload": {
+       "retrieved_policy_sections": [
+        "Required documentation for authorization: Signed physician order within 30 days of service. Progress notes within 30 days of service.",
+        "Denial appeal basis: Missing documents: request specific missing items, then resubmit."
+       ]
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "policy_retrieved"
+     },
+     {
+      "payload": {
+       "findings": {
+        "appeal_basis": null,
+        "conflicts": [],
+        "evidence_refs": [
+         {
+          "doc_id": "notes",
+          "quote": "No signed physician order on file as of submission date."
+         },
+         {
+          "doc_id": "notes",
+          "quote": "Progress notes last updated 02/10/2026, outside 30-day window."
+         }
+        ],
+        "missing_items": [
+         "signed physician order within 30 days",
+         "progress notes within 30 days"
+        ],
+        "should_escalate": false
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "analysis_completed"
+     },
+     {
+      "payload": {
+       "recommendation": {
+        "action_type": "request_missing_documents",
+        "draft_text": "Please provide the signed physician order and the most recent progress notes dated within 30 days so we can resubmit the authorization request.",
+        "rationale": "The denial is likely to stand until the missing documentation is supplied."
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "draft_generated"
+     },
+     {
+      "payload": {},
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "approval_requested"
+     },
+     {
+      "payload": {
+       "approved_by": "reviewer-1",
+       "final_recommendation": {
+        "action_type": "request_missing_documents",
+        "draft_text": "Reviewed text.",
+        "rationale": "The denial is likely to stand until the missing documentation is supplied."
+       },
+       "idempotency": {
+        "key_sha256": "be2974546978e3739e6d6da85c4be9f334ce32df2b9fd4b6ff1b55c0d57e9d44",
+        "request_sha256": "61bf0c016ba9e06b41dc91370301227a96797a17a75f7eac80df338a75a6c8dc",
+        "version": 1
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "approved"
+     }
+    ],
+    "facility_id": "facility-a",
+    "facts": {
+     "confidence": 0.86,
+     "denial_reason": "Insufficient documentation",
+     "evidence_refs": [
+      {
+       "doc_id": "denial-letter",
+       "quote": "Authorization denied due to insufficient supporting documentation."
+      }
+     ],
+     "payer": "Example Health Plan",
+     "required_documents": [
+      "signed physician order within 30 days",
+      "progress notes within 30 days"
+     ],
+     "service_requested": "Skilled nursing follow-up"
+    },
+    "findings": {
+     "appeal_basis": null,
+     "conflicts": [],
+     "evidence_refs": [
+      {
+       "doc_id": "notes",
+       "quote": "No signed physician order on file as of submission date."
+      },
+      {
+       "doc_id": "notes",
+       "quote": "Progress notes last updated 02/10/2026, outside 30-day window."
+      }
+     ],
+     "missing_items": [
+      "signed physician order within 30 days",
+      "progress notes within 30 days"
+     ],
+     "should_escalate": false
+    },
+    "is_replay_response": true,
+    "recommendation": {
+     "action_type": "request_missing_documents",
+     "draft_text": "Reviewed text.",
+     "rationale": "The denial is likely to stand until the missing documentation is supplied."
+    },
+    "retrieved_policy_sections": [
+     "Required documentation for authorization: Signed physician order within 30 days of service. Progress notes within 30 days of service.",
+     "Denial appeal basis: Missing documents: request specific missing items, then resubmit."
+    ],
+    "run_id": "run-contract",
+    "status": "approved"
+   },
+   "status_code": 200
+  }
+ },
+ "unverified_no_record": {
+  "approval_status": {
+   "body": {
+    "approval": "unverified",
+    "basis": "no_record",
+    "key_matches": null,
+    "reason": null,
+    "run_id": "run-contract"
+   },
+   "status_code": 200
+  },
+  "get": {
+   "body": {
+    "approval_state": {
+     "basis": "no_record",
+     "reason": null,
+     "state": "unverified"
+    },
+    "approved_by": "reviewer-1",
+    "case_id": "case-002",
+    "documents": [
+     {
+      "doc_id": "denial-letter",
+      "text": "Authorization denied due to insufficient supporting documentation. Required: signed physician order and progress notes within 30 days.",
+      "type": "denial_letter"
+     },
+     {
+      "doc_id": "auth-request",
+      "text": "Requesting approval for skilled nursing follow-up visit. Patient requires skilled nursing support for ongoing care needs.",
+      "type": "auth_request"
+     },
+     {
+      "doc_id": "notes",
+      "text": "No signed physician order on file as of submission date. Progress notes last updated 02/10/2026, outside 30-day window.",
+      "type": "clinical_notes"
+     }
+    ],
+    "events": [
+     {
+      "payload": {
+       "case_id": "case-002",
+       "facility_id": "facility-a",
+       "run_id": "run-contract"
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "run_started"
+     },
+     {
+      "payload": {
+       "documents": [
+        {
+         "doc_id": "denial-letter",
+         "text": "Authorization denied due to insufficient supporting documentation. Required: signed physician order and progress notes within 30 days.",
+         "type": "denial_letter"
+        },
+        {
+         "doc_id": "auth-request",
+         "text": "Requesting approval for skilled nursing follow-up visit. Patient requires skilled nursing support for ongoing care needs.",
+         "type": "auth_request"
+        },
+        {
+         "doc_id": "notes",
+         "text": "No signed physician order on file as of submission date. Progress notes last updated 02/10/2026, outside 30-day window.",
+         "type": "clinical_notes"
+        }
+       ]
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "documents_loaded"
+     },
+     {
+      "payload": {
+       "facts": {
+        "confidence": 0.86,
+        "denial_reason": "Insufficient documentation",
+        "evidence_refs": [
+         {
+          "doc_id": "denial-letter",
+          "quote": "Authorization denied due to insufficient supporting documentation."
+         }
+        ],
+        "payer": "Example Health Plan",
+        "required_documents": [
+         "signed physician order within 30 days",
+         "progress notes within 30 days"
+        ],
+        "service_requested": "Skilled nursing follow-up"
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "facts_extracted"
+     },
+     {
+      "payload": {
+       "retrieved_policy_sections": [
+        "Required documentation for authorization: Signed physician order within 30 days of service. Progress notes within 30 days of service.",
+        "Denial appeal basis: Missing documents: request specific missing items, then resubmit."
+       ]
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "policy_retrieved"
+     },
+     {
+      "payload": {
+       "findings": {
+        "appeal_basis": null,
+        "conflicts": [],
+        "evidence_refs": [
+         {
+          "doc_id": "notes",
+          "quote": "No signed physician order on file as of submission date."
+         },
+         {
+          "doc_id": "notes",
+          "quote": "Progress notes last updated 02/10/2026, outside 30-day window."
+         }
+        ],
+        "missing_items": [
+         "signed physician order within 30 days",
+         "progress notes within 30 days"
+        ],
+        "should_escalate": false
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "analysis_completed"
+     },
+     {
+      "payload": {
+       "recommendation": {
+        "action_type": "request_missing_documents",
+        "draft_text": "Please provide the signed physician order and the most recent progress notes dated within 30 days so we can resubmit the authorization request.",
+        "rationale": "The denial is likely to stand until the missing documentation is supplied."
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "draft_generated"
+     },
+     {
+      "payload": {},
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "approval_requested"
+     },
+     {
+      "payload": {
+       "approved_by": "reviewer-1",
+       "final_recommendation": {
+        "action_type": "request_missing_documents",
+        "draft_text": "Reviewed text.",
+        "rationale": "The denial is likely to stand until the missing documentation is supplied."
+       },
+       "idempotency": {
+        "key_sha256": "94eeb7bbe979dd0d2f0bb085172b76a1bc9e61789839480834a9bcb5aaf9c6ef",
+        "request_sha256": "7c5ce600500db34124dfe25f0da232ee46b44e3b467171813a1dc12aa12e1297",
+        "version": 1
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "approved"
+     }
+    ],
+    "facility_id": "facility-a",
+    "facts": {
+     "confidence": 0.86,
+     "denial_reason": "Insufficient documentation",
+     "evidence_refs": [
+      {
+       "doc_id": "denial-letter",
+       "quote": "Authorization denied due to insufficient supporting documentation."
+      }
+     ],
+     "payer": "Example Health Plan",
+     "required_documents": [
+      "signed physician order within 30 days",
+      "progress notes within 30 days"
+     ],
+     "service_requested": "Skilled nursing follow-up"
+    },
+    "findings": {
+     "appeal_basis": null,
+     "conflicts": [],
+     "evidence_refs": [
+      {
+       "doc_id": "notes",
+       "quote": "No signed physician order on file as of submission date."
+      },
+      {
+       "doc_id": "notes",
+       "quote": "Progress notes last updated 02/10/2026, outside 30-day window."
+      }
+     ],
+     "missing_items": [
+      "signed physician order within 30 days",
+      "progress notes within 30 days"
+     ],
+     "should_escalate": false
+    },
+    "is_replay_response": false,
+    "recommendation": {
+     "action_type": "request_missing_documents",
+     "draft_text": "Reviewed text.",
+     "rationale": "The denial is likely to stand until the missing documentation is supplied."
+    },
+    "retrieved_policy_sections": [
+     "Required documentation for authorization: Signed physician order within 30 days of service. Progress notes within 30 days of service.",
+     "Denial appeal basis: Missing documents: request specific missing items, then resubmit."
+    ],
+    "run_id": "run-contract",
+    "status": "approved"
+   },
+   "status_code": 200
+  },
+  "post": {
+   "approval_durability": null,
+   "body": {
+    "detail": "Idempotency-Key was already used for a different approval request.",
+    "outcome": "conflict",
+    "reason": "key_reused",
+    "retry": "never"
+   },
+   "status_code": 409
+  },
+  "replay": {
+   "body": {
+    "approval_state": {
+     "basis": "no_record",
+     "reason": null,
+     "state": "unverified"
+    },
+    "approved_by": "reviewer-1",
+    "case_id": "case-002",
+    "documents": [
+     {
+      "doc_id": "denial-letter",
+      "text": "Authorization denied due to insufficient supporting documentation. Required: signed physician order and progress notes within 30 days.",
+      "type": "denial_letter"
+     },
+     {
+      "doc_id": "auth-request",
+      "text": "Requesting approval for skilled nursing follow-up visit. Patient requires skilled nursing support for ongoing care needs.",
+      "type": "auth_request"
+     },
+     {
+      "doc_id": "notes",
+      "text": "No signed physician order on file as of submission date. Progress notes last updated 02/10/2026, outside 30-day window.",
+      "type": "clinical_notes"
+     }
+    ],
+    "events": [
+     {
+      "payload": {
+       "case_id": "case-002",
+       "facility_id": "facility-a",
+       "run_id": "run-contract"
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "run_started"
+     },
+     {
+      "payload": {
+       "documents": [
+        {
+         "doc_id": "denial-letter",
+         "text": "Authorization denied due to insufficient supporting documentation. Required: signed physician order and progress notes within 30 days.",
+         "type": "denial_letter"
+        },
+        {
+         "doc_id": "auth-request",
+         "text": "Requesting approval for skilled nursing follow-up visit. Patient requires skilled nursing support for ongoing care needs.",
+         "type": "auth_request"
+        },
+        {
+         "doc_id": "notes",
+         "text": "No signed physician order on file as of submission date. Progress notes last updated 02/10/2026, outside 30-day window.",
+         "type": "clinical_notes"
+        }
+       ]
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "documents_loaded"
+     },
+     {
+      "payload": {
+       "facts": {
+        "confidence": 0.86,
+        "denial_reason": "Insufficient documentation",
+        "evidence_refs": [
+         {
+          "doc_id": "denial-letter",
+          "quote": "Authorization denied due to insufficient supporting documentation."
+         }
+        ],
+        "payer": "Example Health Plan",
+        "required_documents": [
+         "signed physician order within 30 days",
+         "progress notes within 30 days"
+        ],
+        "service_requested": "Skilled nursing follow-up"
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "facts_extracted"
+     },
+     {
+      "payload": {
+       "retrieved_policy_sections": [
+        "Required documentation for authorization: Signed physician order within 30 days of service. Progress notes within 30 days of service.",
+        "Denial appeal basis: Missing documents: request specific missing items, then resubmit."
+       ]
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "policy_retrieved"
+     },
+     {
+      "payload": {
+       "findings": {
+        "appeal_basis": null,
+        "conflicts": [],
+        "evidence_refs": [
+         {
+          "doc_id": "notes",
+          "quote": "No signed physician order on file as of submission date."
+         },
+         {
+          "doc_id": "notes",
+          "quote": "Progress notes last updated 02/10/2026, outside 30-day window."
+         }
+        ],
+        "missing_items": [
+         "signed physician order within 30 days",
+         "progress notes within 30 days"
+        ],
+        "should_escalate": false
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "analysis_completed"
+     },
+     {
+      "payload": {
+       "recommendation": {
+        "action_type": "request_missing_documents",
+        "draft_text": "Please provide the signed physician order and the most recent progress notes dated within 30 days so we can resubmit the authorization request.",
+        "rationale": "The denial is likely to stand until the missing documentation is supplied."
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "draft_generated"
+     },
+     {
+      "payload": {},
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "approval_requested"
+     },
+     {
+      "payload": {
+       "approved_by": "reviewer-1",
+       "final_recommendation": {
+        "action_type": "request_missing_documents",
+        "draft_text": "Reviewed text.",
+        "rationale": "The denial is likely to stand until the missing documentation is supplied."
+       },
+       "idempotency": {
+        "key_sha256": "94eeb7bbe979dd0d2f0bb085172b76a1bc9e61789839480834a9bcb5aaf9c6ef",
+        "request_sha256": "7c5ce600500db34124dfe25f0da232ee46b44e3b467171813a1dc12aa12e1297",
+        "version": 1
+       }
+      },
+      "timestamp": "2026-01-01T00:00:00Z",
+      "type": "approved"
+     }
+    ],
+    "facility_id": "facility-a",
+    "facts": {
+     "confidence": 0.86,
+     "denial_reason": "Insufficient documentation",
+     "evidence_refs": [
+      {
+       "doc_id": "denial-letter",
+       "quote": "Authorization denied due to insufficient supporting documentation."
+      }
+     ],
+     "payer": "Example Health Plan",
+     "required_documents": [
+      "signed physician order within 30 days",
+      "progress notes within 30 days"
+     ],
+     "service_requested": "Skilled nursing follow-up"
+    },
+    "findings": {
+     "appeal_basis": null,
+     "conflicts": [],
+     "evidence_refs": [
+      {
+       "doc_id": "notes",
+       "quote": "No signed physician order on file as of submission date."
+      },
+      {
+       "doc_id": "notes",
+       "quote": "Progress notes last updated 02/10/2026, outside 30-day window."
+      }
+     ],
+     "missing_items": [
+      "signed physician order within 30 days",
+      "progress notes within 30 days"
+     ],
+     "should_escalate": false
+    },
+    "is_replay_response": true,
+    "recommendation": {
+     "action_type": "request_missing_documents",
+     "draft_text": "Reviewed text.",
+     "rationale": "The denial is likely to stand until the missing documentation is supplied."
+    },
+    "retrieved_policy_sections": [
+     "Required documentation for authorization: Signed physician order within 30 days of service. Progress notes within 30 days of service.",
+     "Denial appeal basis: Missing documents: request specific missing items, then resubmit."
+    ],
+    "run_id": "run-contract",
+    "status": "approved"
+   },
+   "status_code": 200
+  }
+ }
+}

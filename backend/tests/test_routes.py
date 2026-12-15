@@ -44,6 +44,14 @@ def _write_raw_events(path: Path, events: list[dict], suffix: bytes = b"") -> by
     return raw
 
 
+
+def _is_log_fd(fd, path):
+    """True when fd is the open run log (not its sidecar, a temp file or a directory)."""
+    try:
+        return stat.S_ISREG(os.fstat(fd).st_mode) and os.fstat(fd).st_ino == path.stat().st_ino
+    except OSError:
+        return False
+
 class TestHealthEndpoint:
     def test_health_returns_ok(self, client):
         resp = client.get("/health")
@@ -549,28 +557,30 @@ class TestApproveEndpoint:
     ):
         run_id = "run-route-interrupted-bootstrap"
         self._seed_approval_ready(run_id)
+        path = tmp_runs / f"{run_id}.jsonl"
         real_write = event_store.os.write
         failed = False
 
-        def fail_first_write(fd, data):
+        def fail_first_log_write(fd, data):
             nonlocal failed
-            if not failed:
+            if _is_log_fd(fd, path) and not failed:
                 failed = True
                 raise OSError("injected first write failure")
             return real_write(fd, data)
 
-        monkeypatch.setattr(event_store.os, "write", fail_first_write)
+        monkeypatch.setattr(event_store.os, "write", fail_first_log_write)
         first = client.post(
             f"/runs/{run_id}/approve",
             json={},
             headers={"Idempotency-Key": "bootstrap-route-key"},
         )
-        path = tmp_runs / f"{run_id}.jsonl"
 
         assert first.status_code == 503
-        assert "retry once with the same idempotency-key" in first.json()[
-            "detail"
-        ].lower()
+        body = first.json()
+        assert body["outcome"] == "unresolved"
+        assert body["reason"] == "sync_failed_after_write"
+        assert body["retry"] == "operator"
+        assert "do not retry" in body["detail"].lower()
         assert path.read_bytes() == b""
 
         monkeypatch.setattr(event_store.os, "write", real_write)
@@ -580,8 +590,10 @@ class TestApproveEndpoint:
             headers={"Idempotency-Key": "bootstrap-route-key"},
         )
 
-        assert retry.status_code == 409
-        assert "operator recovery" in retry.json()["detail"].lower()
+        # An open intent plus an empty bootstrap file: unresolved dominates the
+        # old "unsafe history" conflict, and the bytes are left exactly as they were.
+        assert retry.status_code == 503
+        assert retry.json()["outcome"] == "unresolved"
         assert path.read_bytes() == b""
 
     def test_definite_prewrite_bootstrap_failure_requires_operator_recovery(
@@ -696,23 +708,25 @@ class TestApproveEndpoint:
             "approved"
         ) == 1
 
-    def test_unknown_fsync_keeps_cache_pending_until_same_key_retry(
+    def test_failed_log_sync_stays_unresolved_and_is_never_reconfirmed(
         self,
         client,
         tmp_runs,
         monkeypatch,
     ):
+        """A retry after a failed sync must not report success (simulated fault)."""
         run_id = "run-fsync-route"
         self._seed_approval_ready(run_id)
         cached_before = deepcopy(state.get(run_id))
+        path = tmp_runs / f"{run_id}.jsonl"
         real_fsync = event_store.os.fsync
 
-        def fail_file_fsync(fd):
-            if stat.S_ISREG(os.fstat(fd).st_mode):
-                raise OSError("injected file fsync failure")
+        def fail_log_fsync(fd):
+            if _is_log_fd(fd, path):
+                raise OSError("injected log fsync failure")
             return real_fsync(fd)
 
-        monkeypatch.setattr(event_store.os, "fsync", fail_file_fsync)
+        monkeypatch.setattr(event_store.os, "fsync", fail_log_fsync)
         first = client.post(
             f"/runs/{run_id}/approve",
             json={},
@@ -720,28 +734,37 @@ class TestApproveEndpoint:
         )
 
         assert first.status_code == 503
-        assert "durability is unknown" in first.json()["detail"].lower()
+        assert first.json()["outcome"] == "unresolved"
+        assert first.json()["reason"] == "sync_failed_after_write"
+        assert isinstance(first.json()["detail"], str)
         assert state.get(run_id) == cached_before
 
         readable = client.get(f"/runs/{run_id}")
         replayed = client.get(f"/runs/{run_id}/replay")
         assert readable.status_code == 200
-        assert readable.json()["status"] == "approved"
-        assert readable.json()["is_replay_response"] is False
+        assert readable.json()["status"] == "approved"  # readable, not confirmed
         assert replayed.status_code == 200
-        assert replayed.json()["status"] == "approved"
-        assert replayed.json()["is_replay_response"] is True
         assert state.get(run_id) == cached_before
 
         monkeypatch.setattr(event_store.os, "fsync", real_fsync)
-        retry = client.post(
-            f"/runs/{run_id}/approve",
-            json={},
+        for key in ("fsync-route-key", "another-key"):
+            retry = client.post(
+                f"/runs/{run_id}/approve",
+                json={},
+                headers={"Idempotency-Key": key},
+            )
+            assert retry.status_code == 503
+            assert retry.json()["outcome"] == "unresolved"
+            assert retry.json()["reason"] == "approval_unconfirmed"
+            assert "Approval-Durability" not in retry.headers
+        status = client.get(
+            f"/runs/{run_id}/approval-status",
             headers={"Idempotency-Key": "fsync-route-key"},
         )
-        assert retry.status_code == 200
-        assert retry.headers["Idempotency-Replayed"] == "true"
-        assert state.get(run_id)["status"] == "approved"
+        assert status.status_code == 200
+        assert status.json()["approval"] == "unresolved"
+        assert status.json()["key_matches"] is True
+        assert state.get(run_id) == cached_before
 
     def test_approve_jsonl_guard_catches_stale_memory(self, client, tmp_runs):
         """JSONL guard returns 409 even when in-memory state says approval_requested.
@@ -865,7 +888,8 @@ class TestDemoFallbackEndpoint:
             (pipeline, "retrieve_policy_sections"), (policy_search, "retrieve_policy_sections"),
             (approval, "commit_approval"), (main, "commit_approval"),
             (approval, "locked_run_log"), (approval, "replay_events"),
-            (replay, "replay_run"), (main, "replay_run"), (replay, "replay_events"),
+            (replay, "replay_run"), (main, "read_run_projection"), (approval, "read_run_projection"),
+            (approval, "approval_status"), (main, "approval_status"), (replay, "replay_events"),
             (event_store, "append_event"), (pipeline, "append_event"),
             (event_store, "read_events"), (pipeline, "read_events"),
             (event_store, "run_exists"), (main, "run_exists"),

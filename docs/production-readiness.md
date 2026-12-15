@@ -7,7 +7,7 @@ This is a synthetic-data workflow prototype. Its code demonstrates source inspec
 | Area | Implemented behavior | Remaining boundary |
 | --- | --- | --- |
 | Human review | Pending recommendations can be edited and approved; escalation blocks approval. | The optional reviewer label is unauthenticated. Approval does not establish correctness or send an appeal. |
-| Persistence | Run-log locking, durable append attempts, explicit write-outcome errors and idempotent approval retries. | Local JSONL is not a database transaction, immutable storage, tamper evidence or a backup system. |
+| Persistence | One run lock covers intent, event append and commit recording. Open attempts block further approvals. | Local JSONL is not a database transaction, immutable storage, tamper evidence or a backup system. |
 | Reconstruction | Existing logs take precedence over cached state; replay makes no model calls or new writes. | Read-only replay can skip malformed records. Strict approval rejects unsafe histories; recovery still needs an operator. |
 | Preview | Three read-only previews and browser-checked, authored challenges. Cases 001 and 003 are bundled. | Case 002 returns the full snapshot, including synthetic events. Browser projection does not minimize the response. |
 | Edge policy | An illustrative Caddy fixture denies the whole `/runs*` prefix with 403. Offline tests pin its template and rendered bytes and reject weakening mutations without starting Caddy. | The fixture is not an installed configuration, and its tests verify no running server. A one-time, read-only inspection of the hosted server's Caddy configuration on November 10, 2026, found `/runs*` denied; that is a dated observation, not current runtime proof, and it did not cover TLS, authentication or which frontend the site serves. |
@@ -27,7 +27,7 @@ In-memory state remains a process-local dictionary, with mock seeding at startup
 
 The writer synchronizes file and directory metadata, and tests exercise concurrency and simulated write failures. Successful local tests cannot establish behavior after power loss, storage failure or a change in filesystem semantics. The project provides no verified backup/restore process, retention policy, encryption-at-rest design, access audit, disaster-recovery objective or operational recovery runbook.
 
-Preserve ambiguous or interrupted audit bytes for inspection. Do not repair by deleting history or automatically retry a failed pipeline. Approval retries must follow the route's same-key guidance; malformed histories and interrupted bootstrap cases require explicit recovery decisions.
+Preserve ambiguous or unreadable evidence. Exceptional confirmation requires separately authorized operator judgment about the intended run, case and exact final event. The resulting attestation applies to that event alone. Abandonment requires eligible readable history without an approved event and an exact match to the inspected record or its verified absence. A bound confirmation can retain the prior digest without a separate copy. Neither action restores a backup or edits the event log. Without trustworthy evidence, leave the outcome unresolved.
 
 ## Model and data boundaries
 

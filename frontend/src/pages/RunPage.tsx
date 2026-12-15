@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
-import type { RunStatus } from "../types";
+import type { ApprovalState, RunStatus } from "../types";
 import { ApiError, getReplay, getRun, postApprove } from "../api";
+import { clearApprovalKey, getApprovalKey, peekApprovalKey } from "../approvalKey";
 import DocumentPanel from "../components/DocumentPanel";
 import FactCards from "../components/FactCards";
 import GapAnalysisTable from "../components/GapAnalysisTable";
@@ -30,12 +31,6 @@ interface Props {
   onBack: () => void;
 }
 
-type ApprovalAttempt = {
-  runId: string;
-  draftText: string;
-  approvedBy: string;
-  key: string;
-};
 
 const srOnlyStyle = {
   position: "absolute",
@@ -123,6 +118,28 @@ function isTerminalStatus(status: RunStatus["status"]): boolean {
   return status === "approved" || status === "escalated";
 }
 
+// The log can show an approval that the server cannot confirm. These states must never be
+// presented as "approved", whatever `run.status` projects.
+function isApprovalNotConfirmed(state: ApprovalState | null | undefined): boolean {
+  return state?.state === "unresolved" || state?.state === "unsafe_history";
+}
+
+function hasConfirmedApproval(run: RunStatus): boolean {
+  return run.status === "approved" && run.approval_state?.state === "committed" &&
+    (run.approval_state.basis === "automatic" || run.approval_state.basis === "operator_attested");
+}
+
+function recordedLabel(run: RunStatus): string | null {
+  if (run.status !== "approved") return null;
+  const state = run.approval_state;
+  if (state?.state === "committed" && state.basis === "automatic") return null;
+  if (state?.state === "committed" && state.basis === "operator_attested") return "Approval attested by operator";
+  return "Approval record unverified";
+}
+
+const NOT_CONFIRMED_SUMMARY =
+  "Approval is not confirmed durable. Do not approve again; an operator must resolve it.";
+
 function RunPageContent({ caseId, runId, onBack }: Props) {
   const [run, setRun] = useState<RunStatus | null>(null);
   const [loading, setLoading] = useState(true);
@@ -138,12 +155,28 @@ function RunPageContent({ caseId, runId, onBack }: Props) {
   const workspaceRef = useRef<HTMLDivElement | null>(null);
   const previousStatusRef = useRef<RunStatus["status"] | null>(null);
   const previousReplayRef = useRef<boolean | null>(null);
-  const approvalAttemptRef = useRef<ApprovalAttempt | null>(null);
+  // Pending reads already in flight when a POST fails cannot resolve its outcome.
+  const [unresolvedApproval, setUnresolvedApproval] = useState<{
+    runId: string;
+    reason: string | null;
+    readsStartedThrough: number;
+  } | null>(null);
   const fetchControllerRef = useRef<AbortController | null>(null);
   const fetchGenerationRef = useRef(0);
   const resultGenerationRef = useRef(0);
 
+  const confirmedGenerationRef = useRef(0);
+
   const publishRunResult = useCallback((data: RunStatus, generation: number) => {
+    if (generation === resultGenerationRef.current && hasConfirmedApproval(data)) {
+      confirmedGenerationRef.current = generation;
+    }
+    if (generation === resultGenerationRef.current && data.approval_state) {
+      setUnresolvedApproval(current =>
+        current && (generation > current.readsStartedThrough || hasConfirmedApproval(data))
+          ? null : current
+      );
+    }
     setRun((current) => {
       const isLatest = generation === resultGenerationRef.current;
       if (!isLatest) {
@@ -232,7 +265,11 @@ function RunPageContent({ caseId, runId, onBack }: Props) {
 
     if (previousStatus && previousStatus !== run.status) {
       if (run.status === "approved") {
-        setLiveMessage("Run approved. Final recommendation is now locked.");
+        setLiveMessage(
+          isApprovalNotConfirmed(run.approval_state)
+            ? NOT_CONFIRMED_SUMMARY
+            : recordedLabel(run) ?? "Run approved. Final recommendation is now locked."
+        );
         reviewStateRef.current?.focus();
       } else if (run.status === "escalated") {
         setLiveMessage("Run escalated. Manual compliance review is required.");
@@ -259,41 +296,42 @@ function RunPageContent({ caseId, runId, onBack }: Props) {
     async (draftText: string) => {
       const resultGeneration = ++resultGenerationRef.current;
       const approvedBy = "local-reviewer";
-      let attempt = approvalAttemptRef.current;
-      if (
-        attempt === null ||
-        attempt.runId !== runId ||
-        attempt.draftText !== draftText ||
-        attempt.approvedBy !== approvedBy
-      ) {
-        attempt = {
-          runId,
-          draftText,
-          approvedBy,
-          key: crypto.randomUUID(),
-        };
-        approvalAttemptRef.current = attempt;
-      }
+      // One key per run for the whole operation: it survives reload, navigation and edits.
+      const key = getApprovalKey(runId);
       try {
-        const updated = await postApprove(
-          runId,
-          draftText,
-          approvedBy,
-          attempt.key
-        );
-        if (approvalAttemptRef.current === attempt) {
-          approvalAttemptRef.current = null;
+        const updated = await postApprove(runId, draftText, approvedBy, key);
+        if (updated.run_id !== runId || !hasConfirmedApproval(updated)) {
+          throw new Error("Approval response did not establish the submitted run’s result.");
         }
         publishRunResult(updated, resultGeneration);
       } catch (error) {
-        if (resultGeneration !== resultGenerationRef.current) {
-          return;
+        // A later read can establish commitment even if the original response is lost.
+        if (confirmedGenerationRef.current > resultGeneration) return;
+        if (!(error instanceof ApiError && error.outcome === "not_committed" && error.retry === "same_key")) {
+          setUnresolvedApproval({
+            runId,
+            readsStartedThrough: resultGenerationRef.current,
+            reason: error instanceof ApiError ? error.reason ?? error.detail : null,
+          });
+          setLiveMessage(NOT_CONFIRMED_SUMMARY);
         }
+        if (resultGeneration !== resultGenerationRef.current) return;
         throw error;
       }
     },
     [publishRunResult, runId]
   );
+
+  // A confirmed approval no longer needs its key.
+  useEffect(() => {
+    const state = run?.approval_state;
+    if (!state) {
+      return;
+    }
+    if (state.state === "committed" && (state.basis === "automatic" || state.basis === "operator_attested")) {
+      clearApprovalKey(runId);
+    }
+  }, [run, runId]);
 
   const handleReplay = useCallback(async () => {
     const activeFetch = fetchControllerRef.current;
@@ -332,13 +370,22 @@ function RunPageContent({ caseId, runId, onBack }: Props) {
   }, []);
 
   const isEscalated = run?.status === "escalated";
+  const approvalState: ApprovalState | null =
+    unresolvedApproval?.runId === runId
+      ? { state: "unresolved", reason: unresolvedApproval.reason, basis: null }
+      : run?.approval_state ?? null;
+  const approvalNotConfirmed = isApprovalNotConfirmed(approvalState) ||
+    (run?.status === "approval_requested" && !approvalState && peekApprovalKey(runId) !== null);
 
+  const qualifiedLabel = run ? recordedLabel(run) : null;
   const statusTone =
     fetchError && !run
       ? fetchNotFound
         ? "warning"
         : "danger"
-      : run?.status === "approved"
+      : approvalNotConfirmed || qualifiedLabel
+        ? "warning"
+        : run?.status === "approved"
         ? "success"
         : isEscalated
           ? "danger"
@@ -347,7 +394,9 @@ function RunPageContent({ caseId, runId, onBack }: Props) {
             : "neutral";
 
   const statusLabel = run
-    ? run.status.replace(/_/g, " ")
+    ? approvalNotConfirmed
+      ? "approval not confirmed"
+      : qualifiedLabel ?? run.status.replace(/_/g, " ")
     : loading
       ? "loading"
       : fetchNotFound
@@ -443,9 +492,11 @@ function RunPageContent({ caseId, runId, onBack }: Props) {
   const conflictCount = run.findings?.conflicts.length ?? 0;
   const workflowSummary = isEscalated
     ? "Blocked pending compliance review."
-    : run.status === "approved"
-      ? "Human approval recorded; final text is locked."
-      : "Awaiting human review and approval.";
+    : approvalNotConfirmed
+      ? NOT_CONFIRMED_SUMMARY
+      : run.status === "approved"
+        ? qualifiedLabel ?? "Human approval recorded; final text is locked."
+        : "Awaiting human review and approval.";
   const modeSummary = run.is_replay_response
     ? "Replay reconstruction from the persisted event log."
     : "Live workspace backed by the current run state.";
@@ -507,7 +558,7 @@ function RunPageContent({ caseId, runId, onBack }: Props) {
           <div ref={reviewStateRef} tabIndex={-1} data-testid="review-state-summary">
             <WorkbenchSummaryItem
               label="Review state"
-              value={titleCaseStatus(run.status)}
+              value={approvalNotConfirmed ? "Approval not confirmed" : qualifiedLabel ?? titleCaseStatus(run.status)}
               tone={statusTone}
               meta={isMobile ? undefined : `${workflowSummary} ${modeSummary}`}
             />
@@ -648,6 +699,8 @@ function RunPageContent({ caseId, runId, onBack }: Props) {
                 findings={run.findings}
                 status={run.status}
                 onApprove={handleApprove}
+                recordedLabel={qualifiedLabel}
+                approvalUnresolved={approvalNotConfirmed ? { reason: approvalState?.reason ?? null } : null}
                 onRefresh={fetchRun}
               />
             </WorkbenchPanel>

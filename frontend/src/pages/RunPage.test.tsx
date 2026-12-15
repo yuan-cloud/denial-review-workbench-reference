@@ -9,7 +9,7 @@ const mockScrollIntoView = vi.fn();
 vi.stubGlobal("fetch", mockFetch);
 
 function okResponse(data: unknown) {
-  return { ok: true, status: 200, json: () => Promise.resolve(data) };
+  return { ok: true, status: 200, json: () => Promise.resolve(structuredClone(data)) };
 }
 
 function errorResponse(status: number, detail?: string) {
@@ -32,10 +32,13 @@ async function flushAsyncCallbacks() {
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
+const automaticApproval = { state: "committed", reason: null, basis: "automatic" } as const;
+
 const baseRun: RunStatus = {
   run_id: "run-1",
   case_id: "case-001",
   facility_id: "fac-1",
+  approval_state: { state: "none", reason: null, basis: null },
   status: "approval_requested",
   documents: [
     { doc_id: "denial-letter", type: "denial_letter", text: "Denied for PT." },
@@ -69,6 +72,7 @@ const baseRun: RunStatus = {
 };
 
 beforeEach(() => {
+  window.sessionStorage.clear();
   mockFetch.mockReset();
   mockScrollIntoView.mockReset();
   Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
@@ -280,7 +284,7 @@ describe("RunPage", () => {
     });
 
     // Mock the approve response
-    const approvedRun = { ...baseRun, status: "approved" as const };
+    const approvedRun = { ...baseRun, approval_state: automaticApproval, status: "approved" as const };
     mockFetch.mockResolvedValueOnce(okResponse(approvedRun));
 
     await userEvent.click(screen.getByRole("button", { name: "Approve" }));
@@ -301,7 +305,7 @@ describe("RunPage", () => {
 
     const approvedRun = {
       ...baseRun,
-      status: "approved" as const,
+      approval_state: automaticApproval, status: "approved" as const,
       recommendation: {
         ...baseRun.recommendation!,
         draft_text: "Approved after review.",
@@ -334,21 +338,15 @@ describe("RunPage", () => {
     await userEvent.click(screen.getByRole("button", { name: "Approve" }));
 
     await waitFor(() => {
-      // Mutation error shown inline
-      expect(screen.getByText("Approval did not complete")).toBeInTheDocument();
-      expect(
-        screen.getByText(/The drafted text is still in place/)
-      ).toBeInTheDocument();
+      expect(screen.getAllByText("Approval not confirmed").length).toBeGreaterThan(0);
       expect(screen.getByText(/Already approved/)).toBeInTheDocument();
-      // Run data still visible — not wiped
       expect(screen.getByText("Acme")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Reload run" })).toBeInTheDocument();
-      // Dismiss button present
-      expect(screen.getByRole("button", { name: "Dismiss" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Approval unconfirmed" })).toBeDisabled();
     });
   });
 
-  it("reuses the approval idempotency key after an unknown failure", async () => {
+  it("retains the key through an unknown failure and a fresh pending read", async () => {
     mockFetch.mockResolvedValueOnce(okResponse(baseRun));
     render(<RunPage caseId="case-001" runId="run-1" onBack={() => {}} />);
 
@@ -361,10 +359,13 @@ describe("RunPage", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: "Approve" }));
     await waitFor(() => {
-      expect(screen.getByText("Approval did not complete")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Approval unconfirmed" })).toBeDisabled();
     });
+    mockFetch.mockResolvedValueOnce(okResponse(baseRun));
+    await userEvent.click(screen.getByRole("button", { name: "Reload run" }));
+    await screen.findByRole("button", { name: "Approve" });
 
-    const approvedRun = { ...baseRun, status: "approved" as const };
+    const approvedRun = { ...baseRun, approval_state: automaticApproval, status: "approved" as const };
     mockFetch.mockResolvedValueOnce(okResponse(approvedRun));
     await userEvent.click(screen.getByRole("button", { name: "Approve" }));
     await waitFor(() => {
@@ -372,7 +373,7 @@ describe("RunPage", () => {
     });
 
     const firstHeaders = mockFetch.mock.calls[1][1].headers;
-    const retryHeaders = mockFetch.mock.calls[2][1].headers;
+    const retryHeaders = mockFetch.mock.calls[3][1].headers;
     expect(firstHeaders["Idempotency-Key"]).toBeTruthy();
     expect(retryHeaders["Idempotency-Key"]).toBe(
       firstHeaders["Idempotency-Key"]
@@ -405,12 +406,53 @@ describe("RunPage", () => {
 
     await act(async () => {
       staleApproval.resolve(
-        okResponse({ ...baseRun, status: "approved" as const })
+        okResponse({ ...baseRun, approval_state: automaticApproval, status: "approved" as const })
       );
       await flushAsyncCallbacks();
     });
     expect(screen.getByText("Newest payer")).toBeInTheDocument();
     expect(screen.queryByText("Approved ✓")).not.toBeInTheDocument();
+  });
+
+  it("keeps an operator-only stop through a pending replay requested before the failure", async () => {
+    const post = deferred<ReturnType<typeof errorResponse>>();
+    const replay = deferred<ReturnType<typeof okResponse>>();
+    mockFetch.mockResolvedValueOnce(okResponse(baseRun))
+      .mockReturnValueOnce(post.promise).mockReturnValueOnce(replay.promise);
+    render(<RunPage caseId="case-001" runId="run-1" onBack={() => {}} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    await userEvent.click(screen.getByRole("button", { name: "Replay from JSONL" }));
+    await act(async () => {
+      post.resolve({ ...errorResponse(503), json: async () => ({
+        detail: "Operator review required", outcome: "unresolved", retry: "operator",
+      }) });
+    });
+    expect(screen.getByRole("button", { name: "Approval unconfirmed" })).toBeDisabled();
+    await act(async () => { replay.resolve(okResponse({ ...baseRun, is_replay_response: true })); });
+    expect(screen.getByRole("button", { name: "Approval unconfirmed" })).toBeDisabled();
+    mockFetch.mockResolvedValueOnce(okResponse({ ...baseRun, is_replay_response: true }));
+    await userEvent.click(screen.getByRole("button", { name: "Refresh replay" }));
+    expect(await screen.findByRole("button", { name: "Approve" })).toBeEnabled();
+    expect(mockFetch.mock.calls.filter(([url]) => String(url).endsWith("/approve"))).toHaveLength(1);
+  });
+
+  it("keeps a confirmed replay when the earlier approval response is lost", async () => {
+    const pending = deferred<ReturnType<typeof errorResponse>>();
+    mockFetch.mockResolvedValueOnce(okResponse(baseRun)).mockReturnValueOnce(pending.promise);
+    render(<RunPage caseId="case-001" runId="run-1" onBack={() => {}} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    mockFetch.mockResolvedValueOnce(okResponse({
+      ...baseRun, status: "approved", approval_state: automaticApproval, is_replay_response: true,
+    }));
+    await userEvent.click(screen.getByRole("button", { name: "Replay from JSONL" }));
+    await screen.findByText("Approved ✓");
+    await act(async () => {
+      pending.resolve(errorResponse(503, "response lost"));
+      await flushAsyncCallbacks();
+    });
+    expect(screen.getByText("Approved ✓")).toBeInTheDocument();
+    expect(screen.queryByText("Approval not confirmed")).toBeNull();
+    expect(mockFetch.mock.calls.filter(([url]) => String(url).endsWith("/approve"))).toHaveLength(1);
   });
 
   it("isolates stale approval failure and cleanup from a newer retry", async () => {
@@ -443,10 +485,13 @@ describe("RunPage", () => {
     expect(screen.getByRole("button", { name: "Approving…" })).toBeDisabled();
     expect(screen.queryByText(/stale unknown outcome/)).not.toBeInTheDocument();
 
-    currentApproval.resolve(errorResponse(503, "current unknown outcome"));
-    await screen.findByText(/current unknown outcome/);
+    currentApproval.resolve({
+      ...errorResponse(503),
+      json: async () => ({ detail: "current pre-write failure", outcome: "not_committed", retry: "same_key" }),
+    });
+    await screen.findByText(/current pre-write failure/);
     mockFetch.mockResolvedValueOnce(
-      okResponse({ ...currentRun, status: "approved" as const })
+      okResponse({ ...currentRun, approval_state: automaticApproval, status: "approved" as const })
     );
     await userEvent.click(screen.getByRole("button", { name: "Approve" }));
     await screen.findByText("Approved ✓");
@@ -539,7 +584,7 @@ describe("RunPage", () => {
       approval.resolve(
         okResponse({
           ...baseRun,
-          status: "approved" as const,
+          approval_state: automaticApproval, status: "approved" as const,
           events: [
             ...baseRun.events,
             {
@@ -571,7 +616,7 @@ describe("RunPage", () => {
       expect(screen.getByRole("button", { name: "Approve" })).toBeInTheDocument();
     });
 
-    mockFetch.mockResolvedValueOnce(errorResponse(409, "Already approved"));
+    mockFetch.mockResolvedValueOnce({ ok: false, status: 503, json: async () => ({ outcome: "not_committed", retry: "same_key" }) });
     await userEvent.click(screen.getByRole("button", { name: "Approve" }));
 
     await waitFor(() => {
@@ -716,16 +761,18 @@ describe("RunPage", () => {
     });
 
     expect(screen.queryByText("Approval did not complete")).not.toBeInTheDocument();
-    expect(screen.queryByText("stale approval outcome")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Approval unconfirmed" })).toBeDisabled();
+    mockFetch.mockResolvedValueOnce(okResponse(baseRun));
+    await userEvent.click(screen.getByRole("button", { name: "Reload run" }));
     await screen.findByRole("button", { name: "Approve" });
 
     mockFetch.mockResolvedValueOnce(
-      okResponse({ ...baseRun, status: "approved" as const })
+      okResponse({ ...baseRun, approval_state: automaticApproval, status: "approved" as const })
     );
     await userEvent.click(screen.getByRole("button", { name: "Approve" }));
     await screen.findByText("Approved ✓");
 
-    const retryKey = mockFetch.mock.calls[3][1].headers["Idempotency-Key"];
+    const retryKey = mockFetch.mock.calls[4][1].headers["Idempotency-Key"];
     expect(retryKey).toBe(originalKey);
   });
 
