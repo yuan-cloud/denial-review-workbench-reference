@@ -38,6 +38,15 @@ export interface RunEvent {
   payload: Record<string, unknown>;
 }
 
+// What the server knows about the durability of the approval. `status` projects the readable
+// event log; this says whether that projection may be trusted as a confirmed approval.
+export interface ApprovalState {
+  state: "none" | "committed" | "unverified" | "unresolved" | "unsafe_history";
+  reason: string | null;
+  // committed: "automatic" | "operator_attested"; unverified: "no_record"
+  basis: string | null;
+}
+
 export interface RunStatus {
   run_id: string;
   case_id: string;
@@ -51,6 +60,7 @@ export interface RunStatus {
   approved_by: string | null;
   events: RunEvent[];
   is_replay_response: boolean;
+  approval_state?: ApprovalState | null;
 }
 
 export interface CaseListItem {

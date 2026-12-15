@@ -2,6 +2,12 @@
 
 This page records which checks were actually executed, which parts of the product they cover, and what remains unverified. All test fixtures discussed here are fictional. None of the automated checks invoked a paid model provider.
 
+## Local approval verification
+
+On December 15, 2026, local provider-free checks of the approval changes passed: 556 backend tests with 117 subtests and 440 frontend tests. TypeScript, the ordinary build and the guarded public build also passed. The tests exercise uncertain writes, matching and conflicting requests, approval provenance on ordinary reads and replay, and late or lost responses in the editor. They use synthetic runs and injected failures. They do not establish recovery after a power loss.
+
+The owned-backend GET suite and Chromium smoke run separately in CI. The hosted checks below describe the read-only sample.
+
 ## Three-case preview
 
 On December 2, 2026, a local Chromium run exercised all three cases at 1280 × 900 and 390 × 844. It covered all nine graded choices, both ungraded choices, exact source highlighting, return focus, six reloads after an answer and source inspection, and request accounting. Answering added no application request. These keyboard, geometry, contrast and forced-colors checks cover the tested browser states. They do not establish screen-reader or WCAG conformance.

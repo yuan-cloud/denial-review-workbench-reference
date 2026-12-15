@@ -8,24 +8,40 @@ type ApiErrorPayload = {
   detail?: unknown;
   error?: unknown;
   message?: unknown;
+  outcome?: unknown;
+  reason?: unknown;
+  retry?: unknown;
 };
+
+// Machine-readable approval outcome (see backend /runs/{id}/approve). Absent on older servers.
+export type ApprovalOutcome = "committed" | "not_committed" | "conflict" | "unresolved";
+export type ApprovalRetry = "same_key" | "never" | "operator" | "status";
 
 export class ApiError extends Error {
   status: number;
   method: string;
   path: string;
   detail: string | null;
+  outcome: ApprovalOutcome | null;
+  reason: string | null;
+  retry: ApprovalRetry | null;
 
   constructor({
     method,
     path,
     status,
     detail,
+    outcome = null,
+    reason = null,
+    retry = null,
   }: {
     method: string;
     path: string;
     status: number;
     detail: string | null;
+    outcome?: ApprovalOutcome | null;
+    reason?: string | null;
+    retry?: ApprovalRetry | null;
   }) {
     super(
       detail
@@ -37,6 +53,9 @@ export class ApiError extends Error {
     this.method = method;
     this.path = path;
     this.detail = detail;
+    this.outcome = outcome;
+    this.reason = reason;
+    this.retry = retry;
   }
 }
 
@@ -77,12 +96,32 @@ function getErrorDetail(payload: ApiErrorPayload | string | null): string | null
   return null;
 }
 
-async function parseErrorDetail(response: Response): Promise<string | null> {
+const OUTCOMES: readonly string[] = ["committed", "not_committed", "conflict", "unresolved"];
+const RETRIES: readonly string[] = ["same_key", "never", "operator", "status"];
+
+async function parseErrorBody(response: Response): Promise<{
+  detail: string | null;
+  outcome: ApprovalOutcome | null;
+  reason: string | null;
+  retry: ApprovalRetry | null;
+}> {
   try {
     const payload = (await response.json()) as ApiErrorPayload | string | null;
-    return getErrorDetail(payload);
+    const object = payload !== null && typeof payload === "object" ? payload : null;
+    return {
+      detail: getErrorDetail(payload),
+      outcome:
+        typeof object?.outcome === "string" && OUTCOMES.includes(object.outcome)
+          ? (object.outcome as ApprovalOutcome)
+          : null,
+      reason: typeof object?.reason === "string" ? object.reason : null,
+      retry:
+        typeof object?.retry === "string" && RETRIES.includes(object.retry)
+          ? (object.retry as ApprovalRetry)
+          : null,
+    };
   } catch {
-    return null;
+    return { detail: null, outcome: null, reason: null, retry: null };
   }
 }
 
@@ -92,12 +131,12 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   const response = init === undefined ? await fetch(url) : await fetch(url, init);
 
   if (!response.ok) {
-    const detail = await parseErrorDetail(response);
+    const body = await parseErrorBody(response);
     throw new ApiError({
       method,
       path,
       status: response.status,
-      detail,
+      ...body,
     });
   }
 

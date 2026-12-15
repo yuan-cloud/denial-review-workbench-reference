@@ -17,6 +17,7 @@ from app.approval import (
     ApprovalAlreadyCommittedError,
     ApprovalAuditConflictError,
     ApprovalEscalatedError,
+    ApprovalUnresolvedError,
     IdempotencyConflictError,
     commit_approval,
 )
@@ -69,6 +70,14 @@ def _write_raw(path: Path, events: list[dict], suffix: bytes = b"") -> None:
         for event in events
     )
     path.write_bytes(encoded + suffix)
+
+
+def _is_log_fd(fd: int, path: Path) -> bool:
+    """True when fd is the open run log (not its sidecar, a temp file or a directory)."""
+    try:
+        return stat.S_ISREG(os.fstat(fd).st_mode) and os.fstat(fd).st_ino == path.stat().st_ino
+    except OSError:
+        return False
 
 
 def _process_commit(data_dir: str, run_id: str, key: str, queue) -> None:
@@ -426,21 +435,29 @@ class TestApprovalIdempotencyAndDurability:
                 idempotency_key="different-key",
             )
 
-    def test_readable_approval_after_fsync_failure_requires_same_key_reconfirm(
+    def test_retry_after_failed_log_sync_is_unresolved_never_reconfirmed(
         self,
         tmp_runs,
         monkeypatch,
     ):
+        """A failed sync leaves a readable approval that nothing may later confirm.
+
+        Fault model: the failure is injected at Python's os.fsync call for the run
+        log's descriptor; it is a simulation of a failed sync, not a disk failure.
+        The original code answered this retry with a replayed success after a second
+        fsync; a later sync success cannot establish that earlier pages were written.
+        """
         run_id = "run-fsync-unknown"
+        log_path = tmp_runs / f"{run_id}.jsonl"
         real_fsync = event_store.os.fsync
 
-        def fail_file_fsync(fd):
-            if stat.S_ISREG(os.fstat(fd).st_mode):
-                raise OSError("injected file fsync failure")
+        def fail_log_fsync(fd):
+            if _is_log_fd(fd, log_path):
+                raise OSError("injected log fsync failure")
             return real_fsync(fd)
 
-        monkeypatch.setattr(event_store.os, "fsync", fail_file_fsync)
-        with pytest.raises(EventPersistenceError) as raised:
+        monkeypatch.setattr(event_store.os, "fsync", fail_log_fsync)
+        with pytest.raises(ApprovalUnresolvedError) as raised:
             commit_approval(
                 run_id,
                 draft_text="Reviewed text.",
@@ -448,34 +465,46 @@ class TestApprovalIdempotencyAndDurability:
                 idempotency_key="fsync-key",
                 bootstrap_events=_pending_events(run_id),
             )
-        assert raised.value.outcome == "unknown"
+        assert raised.value.reason == "sync_failed_after_write"
         assert [event["type"] for event in read_events(run_id)].count("approved") == 1
         assert replay_run(run_id).status == "approved"
 
-        monkeypatch.setattr(event_store.os, "fsync", real_fsync)
-        retry = commit_approval(
-            run_id,
-            draft_text="Reviewed text.",
-            approved_by="reviewer-1",
-            idempotency_key="fsync-key",
-        )
-        assert retry.replayed is True
+        log_syncs = []
+
+        def counting_fsync(fd):
+            if _is_log_fd(fd, log_path):
+                log_syncs.append(fd)
+            return real_fsync(fd)
+
+        monkeypatch.setattr(event_store.os, "fsync", counting_fsync)
+        with pytest.raises(ApprovalUnresolvedError) as retried:
+            commit_approval(
+                run_id,
+                draft_text="Reviewed text.",
+                approved_by="reviewer-1",
+                idempotency_key="fsync-key",
+            )
+        assert retried.value.reason == "approval_unconfirmed"
+        assert log_syncs == []  # the retry must not "reconfirm" by syncing again
         assert [event["type"] for event in read_events(run_id)].count("approved") == 1
 
     def test_partial_write_retry_fails_closed(self, tmp_runs, monkeypatch):
         run_id = "run-partial-write"
+        log_path = tmp_runs / f"{run_id}.jsonl"
         real_write = event_store.os.write
         write_calls = 0
 
         def partial_then_fail(fd, data):
             nonlocal write_calls
+            if not _is_log_fd(fd, log_path):
+                return real_write(fd, data)
             write_calls += 1
             if write_calls == 1:
                 return real_write(fd, data[: max(1, len(data) // 2)])
             raise OSError("injected partial write failure")
 
         monkeypatch.setattr(event_store.os, "write", partial_then_fail)
-        with pytest.raises(EventPersistenceError) as raised:
+        with pytest.raises(ApprovalUnresolvedError) as raised:
             commit_approval(
                 run_id,
                 draft_text="Reviewed text.",
@@ -483,12 +512,11 @@ class TestApprovalIdempotencyAndDurability:
                 idempotency_key="partial-key",
                 bootstrap_events=_pending_events(run_id),
             )
-        assert raised.value.outcome == "unknown"
+        assert raised.value.reason == "sync_failed_after_write"
 
         monkeypatch.setattr(event_store.os, "write", real_write)
-        path = tmp_runs / f"{run_id}.jsonl"
-        before_retry = path.read_bytes()
-        with pytest.raises(ApprovalAuditConflictError):
+        before_retry = log_path.read_bytes()
+        with pytest.raises(ApprovalUnresolvedError) as retried:
             commit_approval(
                 run_id,
                 draft_text="Reviewed text.",
@@ -496,8 +524,8 @@ class TestApprovalIdempotencyAndDurability:
                 idempotency_key="partial-key",
                 bootstrap_events=_pending_events(run_id),
             )
-        assert path.read_bytes() == before_retry
-
+        assert retried.value.reason == "approval_unconfirmed"
+        assert log_path.read_bytes() == before_retry
 
 class TestEventStoreBoundaries:
     def test_serialization_failure_is_definitely_pre_write(self, tmp_runs):

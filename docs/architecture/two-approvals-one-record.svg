@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="472" height="799" viewBox="0 0 384 650" role="img" aria-labelledby="title desc">
   <title id="title">Two requests, one recorded approval (conceptual illustration)</title>
-  <desc id="desc">Conceptual illustration, not a captured trace. Requests A and B both try to approve the same pending run. The run-log lock admits one at a time, in either order. Whichever holds it first checks that the run is pending, appends one approval, syncs the log and its folder, and returns 200. The other then rereads the history and finds that approval. Compared with the recorded approval: the same key and the same request return it with 200 and write nothing new; a different key gets 409 because the run is already approved; the same key with a changed request gets 409 because that key was used for a different request. The log holds exactly one approval.</desc>
+  <desc id="desc">Two requests contend for the same run lock. On the successful path the first records intent, appends and syncs the approval, then records the commit. The second finds one confirmed approval. An identical request with the same key gets the original result. A changed request or a different key gets a conflict.</desc>
   <rect width="384" height="650" rx="9" fill="#faf6eb"/>
   <g font-family="Arial, Helvetica, sans-serif" fill="#243733">
     <path d="M0 9 Q0 0 9 0 L375 0 Q384 0 384 9 L384 76 L0 76 Z" fill="#153f39"/>
@@ -32,15 +32,15 @@
       <circle cx="26" cy="290" r="4.5"/><circle cx="26" cy="313" r="4.5"/><circle cx="26" cy="336" r="4.5"/>
     </g>
     <g font-size="16">
-      <text x="41" y="296">Checks that the run is pending</text>
-      <text x="41" y="319">Appends one approval</text>
-      <text x="41" y="342">Syncs the log and its folder</text>
+      <text x="41" y="296">Validates the run and records intent</text>
+      <text x="41" y="319">Appends and syncs one approval</text>
+      <text x="41" y="342">Records the confirmed commit</text>
     </g>
     <rect x="16" y="356" width="212" height="28" rx="5" fill="#153f39"/>
     <text x="26" y="375" font-size="16" font-weight="bold" fill="#fff9e9">200: approval recorded</text>
     <text x="16" y="416" font-size="16" font-weight="bold" fill="#174b42">The other, after the lock opens</text>
-    <text x="16" y="439" font-size="16">Rereads the history and finds that</text>
-    <text x="16" y="459" font-size="16">approval. Compared with it:</text>
+    <text x="16" y="439" font-size="16">Reads the log and approval record.</text>
+    <text x="16" y="459" font-size="16">For the confirmed approval:</text>
     <g font-size="16">
       <rect x="16" y="470" width="352" height="44" rx="5" fill="#dcebe2"/>
       <text x="26" y="488" font-weight="bold" fill="#174b42">Same key, same request</text>

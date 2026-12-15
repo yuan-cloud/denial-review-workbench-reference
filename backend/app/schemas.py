@@ -73,6 +73,20 @@ class RunEvent(BaseModel):
     payload: dict[str, Any]
 
 
+class ApprovalStateInfo(BaseModel):
+    """What the server knows about the durability of this run's approval.
+
+    `RunStatus.status` projects the readable event log; this says whether that projection
+    may be trusted as a confirmed approval. `unresolved` and `unsafe_history` mean it may
+    not, whatever `status` says.
+    """
+
+    state: Literal["none", "committed", "unverified", "unresolved", "unsafe_history"]
+    reason: Optional[str] = None
+    # committed: automatic | operator_attested; unverified: no_record
+    basis: Optional[str] = None
+
+
 class RunStatus(BaseModel):
     run_id: str
     case_id: str
@@ -86,3 +100,4 @@ class RunStatus(BaseModel):
     approved_by: Optional[str] = None
     events: list[RunEvent] = Field(default_factory=list)
     is_replay_response: bool = False
+    approval_state: Optional[ApprovalStateInfo] = None

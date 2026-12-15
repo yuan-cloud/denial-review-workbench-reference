@@ -6,6 +6,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, Header, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
 from app import state
@@ -14,14 +15,17 @@ from app.approval import (
     ApprovalAuditConflictError,
     ApprovalEscalatedError,
     ApprovalRunNotFoundError,
+    ApprovalUnresolvedError,
     IdempotencyConflictError,
     InvalidIdempotencyKeyError,
+    approval_status,
     commit_approval,
+    read_run_projection,
 )
 from app.errors import PipelineError
-from app.event_store import EventPersistenceError, run_exists
+from app.event_store import EventPersistenceError, run_exists, run_log_size
 from app.pipeline import run_pipeline
-from app.replay import ReplayValidationError, replay_run
+from app.replay import ReplayValidationError
 from app.schemas import CaseListItem, ApproveRequest, RunCreateRequest, RunStatus
 
 logger = logging.getLogger(__name__)
@@ -87,6 +91,21 @@ def _missing_run_detail(run_id: str) -> str:
     )
 
 
+def _outcome(
+    status_code: int,
+    outcome: str,
+    reason: str,
+    retry: str,
+    detail: str,
+    **extra: str,
+) -> JSONResponse:
+    """Machine-readable approval outcome. `detail` stays a string for old clients."""
+    return JSONResponse(
+        status_code=status_code,
+        content={"detail": detail, "outcome": outcome, "reason": reason, "retry": retry, **extra},
+    )
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     for case_id in VALID_CASE_IDS:
@@ -106,6 +125,7 @@ app.add_middleware(
     allow_origins=[FRONTEND_URL],
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["Approval-Durability", "Idempotency-Replayed"],
 )
 
 
@@ -150,7 +170,7 @@ def post_runs(body: RunCreateRequest):
 def get_run(run_id: str):
     if run_exists(run_id):
         try:
-            result = replay_run(run_id)
+            result = read_run_projection(run_id)
         except ReplayValidationError as exc:
             raise HTTPException(
                 status_code=409,
@@ -192,7 +212,13 @@ def post_approve(
         raise HTTPException(status_code=404, detail=_missing_run_detail(run_id))
     if not has_log and cached is not None and cached.get("status") == "escalated":
         raise HTTPException(status_code=409, detail="Cannot approve an escalated run")
-    bootstrap_events = None if has_log else cached.get("events")
+    # A log file that exists but is empty is an interrupted bootstrap. commit_approval
+    # accepts bootstrap events there only after the attempt was closed (by the writer's own
+    # proof or by an operator); otherwise it refuses, whatever is passed.
+    log_is_empty = has_log and run_log_size(run_id) == 0
+    bootstrap_events = (
+        cached.get("events") if (not has_log or log_is_empty) and cached is not None else None
+    )
 
     try:
         committed = commit_approval(
@@ -209,51 +235,96 @@ def post_approve(
         ) from exc
     except ApprovalRunNotFoundError as exc:
         raise HTTPException(status_code=404, detail=_missing_run_detail(run_id)) from exc
+    except ApprovalUnresolvedError as exc:
+        logger.error("approval unresolved: run_id=%s reason=%s", run_id, exc.reason)
+        return _outcome(
+            503,
+            "unresolved",
+            exc.reason,
+            "operator",
+            "Approval durability is not confirmed. Do not retry, and do not treat "
+            "a later success as confirmation. An operator must verify durability "
+            "and resolve this run.",
+        )
     except IdempotencyConflictError as exc:
-        raise HTTPException(
-            status_code=409,
-            detail="Idempotency-Key was already used for a different approval request.",
-        ) from exc
+        return _outcome(
+            409,
+            "conflict",
+            "key_reused",
+            "never",
+            "Idempotency-Key was already used for a different approval request.",
+        )
     except ApprovalAlreadyCommittedError as exc:
-        raise HTTPException(status_code=409, detail="Run already approved") from exc
+        return _outcome(
+            409,
+            "conflict",
+            "already_approved",
+            "never",
+            "Run already approved",
+            durability=exc.durability,
+        )
     except ApprovalEscalatedError as exc:
-        raise HTTPException(
-            status_code=409,
-            detail="Cannot approve an escalated run",
-        ) from exc
+        return _outcome(
+            409,
+            "conflict",
+            "escalated",
+            "never",
+            "Cannot approve an escalated run",
+        )
     except ApprovalAuditConflictError as exc:
         logger.warning(
             "approval rejected by audit validation: run_id=%s reason=%s",
             run_id,
             exc.reason,
         )
-        raise HTTPException(
-            status_code=409,
-            detail=(
-                "Persisted audit history is not safe to approve; "
-                "operator recovery is required."
-            ),
-        ) from exc
+        return _outcome(
+            409,
+            "conflict",
+            exc.reason,
+            "operator",
+            "Persisted audit history is not safe to approve; "
+            "operator recovery is required.",
+        )
     except EventPersistenceError as exc:
         logger.error(
             "approval persistence failed: run_id=%s outcome=%s",
             run_id,
             exc.outcome,
         )
-        detail = (
-            "Approval durability is unknown; retry once with the same "
-            "Idempotency-Key to reconfirm. If that retry reports unsafe audit "
-            "history, stop and follow interrupted-bootstrap operator recovery."
-            if exc.outcome == "unknown"
-            else (
-                "Approval was not persisted; do not retry automatically. "
-                "Preserve the audit bytes and follow interrupted-bootstrap "
-                "operator recovery."
-                if not has_log and run_exists(run_id)
-                else "Approval was not persisted; retry with the same Idempotency-Key."
+        if exc.outcome == "unknown":
+            # Only lock-cleanup failures reach here: the protocol itself raises
+            # ApprovalUnresolvedError. The approval may be committed; read its status.
+            return _outcome(
+                503,
+                "unresolved",
+                "lock_cleanup_failed",
+                "status",
+                "Approval durability is not confirmed. Read the approval status; do "
+                "not treat a retry's success as confirmation.",
             )
+        # Definitely not committed. Say what the next status will say: if this call left
+        # an interrupted bootstrap (an empty log and no closed attempt), only an operator can
+        # clear it; otherwise the same key may be retried.
+        try:
+            after = approval_status(run_id)
+        except Exception:  # noqa: BLE001 - fall back to the conservative answer
+            after = {"approval": "unsafe_history", "reason": "status_unavailable"}
+        if after["approval"] != "none":
+            return _outcome(
+                503,
+                "not_committed",
+                after["reason"] or "approval_state_" + after["approval"],
+                "operator",
+                "Approval was not persisted; do not retry automatically. "
+                "Preserve the audit bytes and follow the operator recovery procedure.",
+            )
+        return _outcome(
+            503,
+            "not_committed",
+            "pre_write_failure",
+            "same_key",
+            "Approval was not persisted; retry with the same Idempotency-Key.",
         )
-        raise HTTPException(status_code=503, detail=detail) from exc
 
     published = committed.run.model_dump(mode="json")
     try:
@@ -261,13 +332,40 @@ def post_approve(
     except Exception:
         logger.error("approved state cache update failed: run_id=%s", run_id)
     response.headers["Idempotency-Replayed"] = str(committed.replayed).lower()
+    response.headers["Approval-Durability"] = committed.durability.replace("_", "-")
     return committed.run
+
+
+@app.get("/runs/{run_id}/approval-status")
+def get_approval_status(
+    run_id: str,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+):
+    """Read the current approval state, its reason and its evidentiary basis.
+
+    With an Idempotency-Key, key_matches reports whether the supplied key matches
+    the recorded key when comparison is possible. Otherwise key_matches is null.
+    Status neither compares request bodies nor authorizes another approval POST."""
+    try:
+        return approval_status(run_id, idempotency_key)
+    except InvalidIdempotencyKeyError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail="Idempotency-Key must contain 1-128 printable ASCII characters.",
+        ) from exc
+    except ApprovalRunNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=_missing_run_detail(run_id)) from exc
+    except EventPersistenceError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Approval status is temporarily unavailable.",
+        ) from exc
 
 
 @app.get("/runs/{run_id}/replay")
 def get_replay(run_id: str):
     try:
-        result = replay_run(run_id)
+        result = read_run_projection(run_id)
     except ReplayValidationError as exc:
         raise HTTPException(
             status_code=409,

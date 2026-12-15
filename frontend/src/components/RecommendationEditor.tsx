@@ -17,6 +17,9 @@ interface Props {
   findings: CaseFindings | null;
   status: "approval_requested" | "approved" | "escalated";
   onApprove: (draftText: string) => Promise<void>;
+  // Present when the server cannot confirm this run's approval (unresolved or inconsistent).
+  recordedLabel?: string | null;
+  approvalUnresolved?: { reason: string | null } | null;
   onRefresh?: () => void;
 }
 
@@ -31,6 +34,8 @@ export default function RecommendationEditor({
   recommendation,
   status,
   onApprove,
+  approvalUnresolved = null,
+  recordedLabel = null,
   onRefresh,
 }: Props) {
   const [draftText, setDraftText] = useState(recommendation?.draft_text ?? "");
@@ -88,6 +93,7 @@ export default function RecommendationEditor({
   }
 
   const isApproved = status === "approved";
+  const unresolved = approvalUnresolved !== null;
 
   return (
     <div style={{ marginBottom: 20 }}>
@@ -95,7 +101,9 @@ export default function RecommendationEditor({
         title="Recommendation"
         description={
           isApproved
-            ? "Approved. Signed final recommendation."
+            ? unresolved
+              ? "Approval recorded but not confirmed."
+              : recordedLabel ?? "Approved. Final recommendation locked."
             : "Review, edit, and finalize the drafted next action."
         }
       />
@@ -109,7 +117,7 @@ export default function RecommendationEditor({
       </WorkbenchField>
 
       {isApproved ? (
-        <WorkbenchField label="Final Text" tone="success" style={{ marginBottom: 12 }}>
+        <WorkbenchField label="Final Text" tone={unresolved || recordedLabel ? "warning" : "success"} style={{ marginBottom: 12 }}>
           <div style={{ fontSize: 14, lineHeight: 1.5, whiteSpace: "pre-wrap" }}>
             {recommendation.draft_text}
           </div>
@@ -124,6 +132,7 @@ export default function RecommendationEditor({
               setApprovalError(null);
             }}
             rows={4}
+            disabled={unresolved}
             style={{
               width: "100%",
               padding: 10,
@@ -140,7 +149,26 @@ export default function RecommendationEditor({
         </div>
       )}
 
-      {approvalError && !isApproved ? (
+      {unresolved ? (
+        <WorkbenchNotice title="Approval not confirmed" tone="danger">
+          <div style={{ display: "grid", gap: 10 }}>
+            <div>
+              The server cannot confirm this approval. Do not approve again; an operator
+              must resolve it. Approving again, or in another tab, cannot confirm it.
+            </div>
+            {approvalUnresolved?.reason ? <div>Reason: {approvalUnresolved.reason}</div> : null}
+            {onRefresh ? (
+              <WorkbenchActionBar>
+                <WorkbenchButton onClick={onRefresh} size="sm" variant="secondary">
+                  Reload run
+                </WorkbenchButton>
+              </WorkbenchActionBar>
+            ) : null}
+          </div>
+        </WorkbenchNotice>
+      ) : null}
+
+      {approvalError && !isApproved && !unresolved ? (
         <WorkbenchNotice title="Approval did not complete" tone="danger">
           <div style={{ display: "grid", gap: 10 }}>
             <div>
@@ -167,15 +195,17 @@ export default function RecommendationEditor({
       ) : null}
 
       <WorkbenchActionBar>
-        {isApproved ? (
-          <WorkbenchStatusPill tone="success">Approved ✓</WorkbenchStatusPill>
+        {isApproved && unresolved ? (
+          <WorkbenchStatusPill tone="warning">Approval unconfirmed</WorkbenchStatusPill>
+        ) : isApproved ? (
+          <WorkbenchStatusPill tone={recordedLabel ? "warning" : "success"}>{recordedLabel ?? "Approved ✓"}</WorkbenchStatusPill>
         ) : (
           <WorkbenchButton
             onClick={handleApprove}
-            disabled={approving}
+            disabled={approving || unresolved}
             variant="primary"
           >
-            {approving ? "Approving…" : "Approve"}
+            {approving ? "Approving…" : unresolved ? "Approval unconfirmed" : "Approve"}
           </WorkbenchButton>
         )}
       </WorkbenchActionBar>
