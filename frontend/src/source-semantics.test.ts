@@ -178,13 +178,15 @@ describe("what the preview shows is what the documents say", () => {
     const exercise = (await exerciseFor("case-001"))!;
     const packet = packets["case-001"];
     const payerSentence = "All required documentation received and verified.";
-    // What the sources establish: an order date, a letter with no date at all, and no service date anywhere.
+    // What the sources establish: a reported order date, a letter with no date at all, and no service date anywhere.
     expect(packet["auth-request"]).toContain("Physician order dated 04/08/2026 attached.");
     expect(packet["denial-letter"]).toBe("Authorization approved. " + payerSentence);
     expect(DATE.test(packet["denial-letter"])).toBe(false);
     expect(Object.values(packet).join(" ")).not.toMatch(/service date|date of service|scheduled/i);
     // What the explanation therefore has to say.
-    expect(exercise.explanation).toContain("the requested service date is absent");
+    expect(exercise.explanation).toContain(
+      "The authorization request reports a physician order dated 04/08/2026. The packet does not include the order, and the requested service date is absent.",
+    );
     expect(exercise.explanation).toContain(`The payer authorization letter says “${payerSentence}”`);
     expect(exercise.explanation).toContain("It does not mention the physician order, a service date or the 30-day window, so it does not establish this interval either.");
     expect(exercise.explanation).toContain("Payer authorization and pending human workbench approval are separate.");

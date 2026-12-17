@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { CaseListItem } from "../types";
 import { ApiError, getCases, isSampleCaseId, postRun, type SampleCaseId } from "../api";
+import { claims } from "../source-claims";
 import {
   palette,
   useMediaQuery,
@@ -102,6 +103,7 @@ export default function CaseListPage({ onSelectCase, operatorMode = false, onExp
 
   function scenario(c: CaseListItem) {
     if (!operatorMode && c.case_id === "case-001") return "Payer authorization received";
+    if (!operatorMode && c.case_id === "case-003") return "Two denial reasons";
     return c.scenario_title;
   }
 
@@ -117,7 +119,8 @@ export default function CaseListPage({ onSelectCase, operatorMode = false, onExp
   function summary(c: CaseListItem) {
     if (!operatorMode && c.case_id === "case-001") return "Compare the payer letter with the packet dates. Workbench review is still pending.";
     // The public card says which record states what; the recorded summary states the conflict as fact.
-    if (!operatorMode && c.case_id === "case-003") return "The denial letter gives two reasons and says conflicting reasons need compliance review. No appeal draft was generated.";
+    if (!operatorMode && c.case_id === "case-002") return claims.queueCase002.text;
+    if (!operatorMode && c.case_id === "case-003") return claims.queueCase003.text;
     return c.summary;
   }
 

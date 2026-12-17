@@ -1,9 +1,11 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { claims } from "../source-claims";
 import CaseListPage from "./CaseListPage";
 import type { CaseListItem } from "../types";
 import escalationMeta from "../../../data/cases/case-003/meta.json?raw";
+import missingMeta from "../../../data/cases/case-002/meta.json?raw";
 
 const mockFetch = vi.fn();
 vi.stubGlobal("fetch", mockFetch);
@@ -148,10 +150,32 @@ describe("CaseListPage", () => {
     }
   });
 
-  it("describes the public case-003 sample by what its letter says, and leaves the operator's summary as recorded", async () => {
+  it("describes the public case-002 sample by which record states what, even if the backend still serves the earlier summary", async () => {
+    // The shipped meta.json already carries the attributed sentence; the page does not depend on that.
+    expect((JSON.parse(missingMeta) as CaseListItem).summary).toBe(claims.queueCase002.text);
+    const earlier = "Denial cites a missing signed physician order and progress notes outside the 30-day window.";
+    const served: CaseListItem = { ...JSON.parse(missingMeta), summary: earlier };
+    mockFetch.mockResolvedValueOnce(okResponse([served]));
+    const view = render(<CaseListPage onSelectCase={() => {}} onExploreSample={() => {}} />);
+    expect(await screen.findByText(claims.queueCase002.text)).toBeVisible();
+    expect(screen.queryByText(earlier)).not.toBeInTheDocument();
+    expect(claims.queueCase002.text).toMatch(/^The denial letter requires .* The clinical notes say /);
+    view.unmount();
+    // The operator list shows what the backend recorded.
+    mockFetch.mockResolvedValueOnce(okResponse([served]));
+    render(<CaseListPage operatorMode={true} onSelectCase={() => {}} />);
+    expect(await screen.findByText(earlier)).toBeVisible();
+    expect(screen.queryByText(claims.queueCase002.text)).not.toBeInTheDocument();
+  });
+
+  it("shows two denial reasons in the public case-003 queue and preserves the recorded operator title and summary", async () => {
     const recorded: CaseListItem = JSON.parse(escalationMeta);
-    expect(recorded.summary).toMatch(/issues conflict, so the case should escalate/);
-    const attributed = "The denial letter gives two reasons and says conflicting reasons need compliance review. No appeal draft was generated.";
+    expect(recorded.scenario_title).toBe("Conflicting denial reasons");
+    // The recorded summary no longer says the issues themselves conflict; it attributes the word to the letter.
+    expect(recorded.summary).not.toMatch(/issues conflict/);
+    expect(recorded.summary).toContain("directs conflicting cases to compliance review. The saved findings flag this case for escalation.");
+    const attributed = claims.queueCase003.text;
+    expect(recorded.summary).not.toBe(attributed);
     try {
       for (const cards of [false, true]) {
         Object.defineProperty(window, "matchMedia", { configurable: true, value: (query: string) => ({
@@ -162,7 +186,9 @@ describe("CaseListPage", () => {
         expect(await screen.findByText(attributed)).toBeVisible();
         expect(screen.queryAllByRole("listitem")).toHaveLength(cards ? 1 : 0);
         expect(screen.queryByText(recorded.summary)).not.toBeInTheDocument();
-        expect(screen.getByText("Conflicting denial reasons")).toBeVisible();
+        expect(screen.getByRole(cards ? "heading" : "cell", { name: "Two denial reasons" })).toBeVisible();
+        expect(screen.queryByText(recorded.scenario_title)).not.toBeInTheDocument();
+        expect(screen.getByText("Escalation")).toBeVisible();
         view.unmount();
       }
     } finally {
@@ -171,6 +197,8 @@ describe("CaseListPage", () => {
     mockFetch.mockResolvedValueOnce(okResponse([recorded]));
     render(<CaseListPage operatorMode={true} onSelectCase={() => {}} />);
     expect(await screen.findByText(recorded.summary)).toBeVisible();
+    expect(screen.getByRole("cell", { name: recorded.scenario_title })).toBeVisible();
+    expect(screen.queryByText("Two denial reasons")).not.toBeInTheDocument();
     expect(screen.queryByText(attributed)).not.toBeInTheDocument();
   });
 

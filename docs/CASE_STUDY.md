@@ -20,7 +20,7 @@ The saved case-002 response is a presentation snapshot. Its top-level documents 
 
 ## When a quotation is insufficient
 
-Case 001 contains a physician order dated April 8. The requested service date is absent. Finding the order therefore establishes its wording but leaves the timing claim unresolved. In case 002, the notes explicitly say they were outside the window. Case 003 supplies both the conflicting denial reasons and a direction to seek compliance review.
+In case 001, the authorization request reports a physician order dated April 8 as attached. The packet contains the request but does not include the order or give the requested service date. A reviewer can verify what the request says and still cannot establish the interval. In case 002, the clinical notes explicitly say they were outside the window. In case 003, the letter lists two denial reasons and directs conflicting cases to compliance review. The saved findings flag this case for escalation.
 
 The [challenge verifier](../frontend/src/evidence-challenges.ts) binds each authored answer to its case, facility, document and policy text, expected references and case state. A changed packet can still contain the original quotation. If verification fails, the browser withholds the judgment. A verified packet with insufficient evidence can legitimately yield **Not established**.
 

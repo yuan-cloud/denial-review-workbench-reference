@@ -8,11 +8,11 @@ Denial Review Workbench supports that work with source-linked findings, complian
 
 [Hosted sample](https://workbench.yuanliu.dev/) · [Run locally](docs/quickstart.md) · [Screenshot gallery](docs/screenshots/)
 
-In the hosted sample, you can explore three fictional cases in a read-only preview ([hosted verification](docs/verification.md#hosted-sample)). Model-assisted review, approval and replay run only in the [local operator workflow](#architecture). The screenshots below were rendered locally from the public build, not captured from the hosted site.
+In the hosted sample, you can explore three fictional cases in a read-only preview ([hosted verification](docs/verification.md#hosted-sample)). Model-assisted review, approval and replay run only in the [local operator workflow](#architecture). The screenshots below were captured locally on December 17, 2026, using the public build.
 
 Engineering deep dive: [When two approvals arrive together](#when-two-approvals-arrive-together).
 
-![The workbench showing fictional case 002. At the top, an evidence challenge asks whether the progress notes meet the sample's 30-day window; the chosen answer, Not established, is marked as different from the recorded judgment, Contradicted, which is shown with its explanation. Below it, the extracted facts and a gap analysis list two missing items with quoted evidence, beside the source documents, where the Clinical Notes sentence “Progress notes last updated 02/10/2026, outside 30-day window.” is highlighted.](docs/screenshots/public-case-002-source-evidence-desktop.png)
+![Fictional case 002. The reader selected “Not established” for the 30-day claim. The revealed recorded judgment is “Contradicted.” Below the challenge, two findings are marked Missing. In Clinical Notes, “Progress notes last updated 02/10/2026, outside 30-day window.” is highlighted.](docs/screenshots/public-case-002-source-evidence-desktop.png)
 
 *Fictional case 002, rendered from the public build: an evidence challenge above the extracted facts, gap analysis and example draft, with the source documents and the highlighted citation on the right.* [Full-size image](docs/screenshots/public-case-002-source-evidence-desktop.png) · [Screenshot gallery](docs/screenshots/)
 
@@ -63,32 +63,32 @@ Follow the [local quickstart](docs/quickstart.md) to install dependencies and op
 The three case packets and two example policies were written for this demonstration and contain no patient records. Use fictional records only. [Data lineage](docs/data-lineage.md)
 
 - **What the CI scan covers.** The workflow searches selected source and fixture files for four configured sensitive terms. Images, Git history and other paths and file types are out of scope, so a clean result does not rule out identifiers or secrets. [Scan scope and failure handling](https://github.com/yuan-cloud/denial-review-workbench-reference/blob/9e3ce5aaed54d639cb14a089edfb0e7c51ff06e0/.github/workflows/ci.yml#L79-L98)
-- **What the browser sees.** The browser receives the full fictional case-002 snapshot, including fields the UI does not show. A build flag hides the operator controls but does not protect the backend routes. The 86% shown for case 002 is a precomputed confidence value whose calibration has not been established, and the workbench has not been clinically validated.
+- **What the browser sees.** The browser receives the full fictional case-002 snapshot, including fields the UI does not show. A build flag hides the operator controls but does not protect the backend routes. The saved case-002 response includes a confidence value of 0.86. The local sample hides it because its calibration has not been established. The workbench has not been clinically validated.
 - **What the public build refuses.** The guarded public build fails if `VITE_OPERATOR_UI` is set at all, even to an empty value. CI runs the guard’s unit tests and the ordinary frontend build, not the guarded build itself. [Build guard](https://github.com/yuan-cloud/denial-review-workbench-reference/blob/9e3ce5aaed54d639cb14a089edfb0e7c51ff06e0/frontend/check-public-build.ts) · [Guard tests](https://github.com/yuan-cloud/denial-review-workbench-reference/blob/9e3ce5aaed54d639cb14a089edfb0e7c51ff06e0/frontend/src/test/publicBuild.test.ts)
 - **Who can act.** The API has no authentication, so keep it on loopback and run one backend worker. The reviewer name is supplied by the caller and is not authenticated. Approval records a local decision and sends nothing to a payer. Anyone with sufficient filesystem access can alter the log. [Production boundaries](docs/production-readiness.md)
 - **The hosted sample.** It serves the compiled interface with fixed responses for the case list and case 002, and has no Python backend, so there are no model calls, analysis, approval or replay. Dated checks from December 9, 2026, and what they leave unverified, are in the [hosted verification](docs/verification.md#hosted-sample). The [November 10 Caddy observation](docs/verification.md#additional-source-checks-and-a-dated-routing-observation) describes the earlier host.
 
 ## Case 002 in the workbench
 
-*Explore sample* on case 002 opens the saved case. *Try evidence challenge* shows a prewritten claim, “The progress notes meet the sample’s 30-day window.” It asks whether the case supports the claim, contradicts it or does not establish it. *Inspect authentic source* moves to Clinical Notes and highlights the cited sentence, and *Return to citation* takes you back to the control you used. The panel also shows the edited sentence from the top of this page and asks whether it matches the source; that comparison is ungraded. [Challenge definitions](frontend/src/evidence-challenges.ts) · [Source and return test](frontend/src/pages/SyntheticPreviewPage.test.tsx#L386-L409)
+*Explore sample* on case 002 opens the saved case. *Try evidence challenge* shows a prewritten claim, “The progress notes meet the sample’s 30-day window.” It asks whether the case supports the claim, contradicts it or does not establish it. *Inspect authentic source* moves to Clinical Notes and highlights the cited sentence, and *Return to citation* takes you back to the control you used. The panel also shows the edited sentence from the top of this page and asks whether it matches the source; that comparison is ungraded. [Challenge definitions](frontend/src/evidence-challenges.ts) · [Source and return test](frontend/src/pages/SyntheticPreviewPage.test.tsx#L513-L536)
 
-![The case 002 evidence challenge: the timing claim, the recorded Clinical Notes sentence saying the notes are outside the window, the chosen answer Not established, marked as different from the recorded judgment Contradicted, with the explanation, and the ungraded altered quotation answered Does not match.](docs/screenshots/public-case-002-evidence-challenge.png)
+![Case 002 evidence challenge. The reader selected “Not established.” The revealed recorded judgment is “Contradicted” because the notes say they fall outside the 30-day window. The reader chose “Does not match” for the ungraded quotation comparison.](docs/screenshots/public-case-002-evidence-challenge.png)
 
-*The evidence-challenge panel, in the same state as the full-page image at the top of this page.* [Full-page original](docs/screenshots/public-case-002-source-evidence-desktop.png)
+*The reader selected “Not established,” then revealed the recorded judgment, “Contradicted.”* [Full-page original](docs/screenshots/public-case-002-source-evidence-desktop.png)
 
-Selecting *Not established* produces “Your answer: Not established. This differs from the recorded judgment.” The recorded judgment appears only after *Show recorded judgment*: Contradicted, with the explanation. The notes explicitly say they are outside the window, so the packet contradicts the claim even though the interval cannot be recalculated. As the app explains, the judgment “rests on what the fictional record says, not on an independent calculation or clinical determination.”
+Select *Show recorded judgment* to see the sample’s answer and explanation. The notes explicitly say they fall outside the window. The packet gives no service date, so you cannot recalculate the interval. The judgment reflects the fictional record. It is not a clinical determination.
 
 ## Cases 001 and 003
 
 In the local implementation, cases 001 and 003 are bundled with the frontend; the queue and saved case 002 load from the backend.
 
-**001 · Can you verify the interval?** Not every case in the queue is a denial: here the payer’s letter approves the request. The order has a date, but the requested service date is missing, so the interval cannot be verified. Human review in the workbench is still pending.
+**001 · Can you verify the interval?** Not every case in the queue is a denial: here the payer’s letter approves the request. The authorization request reports an April 8 order attached. The order itself and the requested service date are absent from the packet, so the interval cannot be verified. Human review in the workbench is still pending.
 
-**003 · Why stop before drafting?** The letter cites conflicting denial reasons, and a required assessment is overdue. The case calls for compliance review and has no saved appeal draft.
+**003 · Why stop before drafting?** The denial letter gives two reasons and calls for compliance review if they conflict. The packet does not establish that the reasons contradict each other. The saved findings flag the case for compliance review. No appeal draft was generated. The clinical notes report an overdue assessment under a 60-day criterion they attribute to the payer. No payer document in the packet states that criterion.
 
-<p align="center"><img src="docs/screenshots/public-case-003-escalation-mobile-top.png" width="300" alt="Case 003 on a phone. The escalation message explains why there is no appeal draft."></p>
+<p align="center"><img src="docs/screenshots/public-case-003-escalation-mobile.png" width="300" alt="Fictional case 003 on a phone. The case was escalated for compliance review. No appeal draft was generated. The packet does not establish whether this was an authorization decision or a claim decision."></p>
 
-*Case 003 at phone size (390 × 844), cropped above the facts panel.* [Full phone screen](docs/screenshots/public-case-003-escalation-mobile.png)
+*Case 003 on mobile. The denial letter gives two reasons, but the packet does not show that they contradict each other.* [Full-size image (390 × 844)](docs/screenshots/public-case-003-escalation-mobile.png)
 
 ## When two approvals arrive together
 

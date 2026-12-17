@@ -3,5 +3,5 @@
   "facility_id": "facility-a",
   "scenario_title": "Authorization already approved",
   "expected_path_type": "approval",
-  "summary": "Happy-path packet with all required documentation present for a skilled nursing follow-up request."
+  "summary": "The request says an April 8 physician order was attached and April 7 progress notes were included. The packet contains an April 7 clinical note but no physician order or requested service date."
 }

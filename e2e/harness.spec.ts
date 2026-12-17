@@ -39,6 +39,23 @@ test("provider-free GET smoke loads all three cases", async ({ page, context }, 
     violations.push(`WebSocket ${socket.url()}`);
     socket.close();
   });
+  async function checkApprovalControls(caseId: string) {
+    // Count every matching button, including citations. Only case 001 has a legitimate match.
+    await expect(page.getByRole("button", { name: /approve|run review|replay/i })).toHaveCount(caseId === "case-001" ? 1 : 0);
+    if (caseId === "case-001") {
+      const payerCitation = page.getByRole("group", { name: "Source for the authorization status", exact: true })
+        .getByRole("button", { name: "Payer authorization letter “Authorization approved.”", exact: true });
+      await expect(payerCitation.and(page.locator(".sample-citation"))).toHaveCount(1);
+    }
+  }
+
+  async function checkFindingLabel(caseId: string) {
+    const label = page.getByText("Recorded finding", { exact: true });
+    await expect(label).toHaveCount(caseId === "case-003" ? 1 : 0);
+    if (caseId === "case-003") await expect(label).toBeVisible();
+    await expect(page.getByText(/^(Recorded (conflicts?|findings)|Conflicts)$/i)).toHaveCount(0);
+  }
+
   async function recordDocumentsHeader(caseId: string, width: number) {
     const bounds = await page.locator(".sample-documents-header").boundingBox();
     if (!bounds) throw new Error("Documents header has no layout box");
@@ -601,13 +618,15 @@ test("provider-free GET smoke loads all three cases", async ({ page, context }, 
         await expect(page.locator("#sample-review")).toContainText("Not stated in these documents");
         await expect(page.locator(".public-preview")).not.toContainText("Example Health Plan");
         await expect(page.getByRole("textbox")).toHaveCount(0);
-        await expect(page.getByRole("button", { name: /approve|run review|replay/i })).toHaveCount(0);
+        await checkApprovalControls(caseId);
         await expect(page.getByRole("region", { name: "Example next action" })).toHaveCount(0);
         if (caseId === "case-003") {
           const detail = page.getByText("No appeal draft was generated.", { exact: false });
           await expect(detail).toContainText("The denial letter gives two reasons, medical necessity and incomplete documentation, and says conflicting reasons need compliance review before an appeal.");
           await expect(detail).toContainText("This sample’s policy has a matching rule.");
-          await expect(detail).toContainText("The clinical notes say the required functional assessment is overdue.");
+          await expect(detail).toContainText("The clinical notes say a functional assessment is overdue under criteria they attribute to the payer.");
+          await expect(detail).toContainText("The packet does not show that the two reasons contradict each other.");
+          await expect(page.locator(".preview-stage")).toContainText("Stage not established.");
           await expect(detail).toBeInViewport({ ratio: 1 });
           await page.screenshot({ path: testInfo.outputPath(`case-003-landing-${viewport.width}.png`), fullPage: false });
         }
@@ -624,9 +643,9 @@ test("provider-free GET smoke loads all three cases", async ({ page, context }, 
         await expect(gapStatus.getByRole("button")).toHaveCount(0);
         await expect(gapStatus).toHaveAccessibleDescription(caseId === "case-001"
           ? "Timing not established means the document is recorded as present, but the packet gives no service date to check the window against."
-          : "Missing means the requirement is not met in this packet: the document is absent, or it falls outside the required window.");
+          : "Missing means the clinical notes in this packet report the requirement as unmet: the document is absent, or it falls outside the required window. The denial letter does not say which requirements are unmet.");
         if (caseId === "case-001") await expect(gapStatus).toContainText("No citation recorded for this progress-notes requirement.");
-        await expect(page.getByText("Recorded conflict", { exact: true })).toHaveCount(caseId === "case-003" ? 1 : 0);
+        await checkFindingLabel(caseId);
         await expect(page.getByText(/^Evidence for /)).toHaveCount(0);
         // The facts lead to the documents without citing anything.
         await page.getByRole("button", { name: "Go to source documents", exact: true }).focus();
@@ -678,7 +697,8 @@ test("provider-free GET smoke loads all three cases", async ({ page, context }, 
       await expect(page.locator("#sample-review")).toContainText("Example Health Plan");
       await expect(page.locator("#sample-review")).not.toContainText("Not stated in these documents");
       await expect(page.getByText("3 synthetic documents · 2 missing items", { exact: true })).toBeVisible();
-      await expect(page.getByRole("button", { name: /Approve|Replay/ })).toHaveCount(0);
+      await checkApprovalControls("case-002");
+      await checkFindingLabel("case-002");
       await expect(page.getByRole("textbox")).toHaveCount(0);
       // A gap citation has a full-width row of its own under its requirement, and stays inside its own cell.
       const gapTable = page.getByRole("table").filter({ hasText: "Requirement" });
@@ -696,7 +716,7 @@ test("provider-free GET smoke loads all three cases", async ({ page, context }, 
       expect(gapCitationBox.y).toBeGreaterThanOrEqual(requirementBox.y + requirementBox.height - 0.5);
       await expect(gapCitation).toHaveAccessibleDescription("signed physician order within 30 days");
       await expect(gapTable.getByRole("button")).toHaveCount(2);
-      await expect(gapTable).toHaveAccessibleDescription("Missing means the requirement is not met in this packet: the document is absent, or it falls outside the required window.");
+      await expect(gapTable).toHaveAccessibleDescription("Missing means the clinical notes in this packet report the requirement as unmet: the document is absent, or it falls outside the required window. The denial letter does not say which requirements are unmet.");
       await expect(page.getByRole("group", { name: /recorded for the gap analysis$/ })).toHaveCount(0);
       const citation = page.getByRole("button", { name: /Authorization denied due to insufficient supporting documentation/ });
       await citation.focus();

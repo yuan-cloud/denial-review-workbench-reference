@@ -1,6 +1,7 @@
 import { useId } from "react";
-import type { CaseFacts } from "../types";
+import type { CaseDocument, CaseFacts } from "../types";
 import SampleCitation from "./SampleCitation";
+import { AUTHORIZATION_QUOTE, authorizationCase001, hasPayerApprovalLetter, CONFIDENCE_NOT_SHOWN } from "../source-claims";
 import {
   formatDocumentLabel,
   palette,
@@ -18,8 +19,8 @@ interface Props {
   sampleDescription?: string;
   /** Public preview: the title of the document region a citation opens. */
   sourceLabel?: (docId: string) => string;
-  /** Public preview: the case's document texts, used to check displayed facts. */
-  sourceTexts?: readonly string[];
+  /** Public preview: the case's identified documents, used to check displayed facts. */
+  sourceDocuments?: readonly CaseDocument[];
   /** Public preview: moves the reader to the source documents. */
   onBrowseSources?: () => void;
 }
@@ -51,8 +52,9 @@ function confidenceLabel(confidence: number): string {
   return "Low";
 }
 
-export default function FactCards({ facts, onEvidenceClick, onCitationOrigin, sampleDescription, payerAuthorization = false, sourceLabel, sourceTexts, onBrowseSources }: Props) {
+export default function FactCards({ facts, onEvidenceClick, onCitationOrigin, sampleDescription, payerAuthorization = false, sourceLabel, sourceDocuments, onBrowseSources }: Props) {
   const citationsId = useId();
+  const authorizationId = useId();
   if (!facts) {
     return (
       <div style={{ marginBottom: 20 }}>
@@ -69,8 +71,11 @@ export default function FactCards({ facts, onEvidenceClick, onCitationOrigin, sa
 
   const pct = (facts.confidence * 100).toFixed(0) + "%";
   // A public preview names a payer only when the packet itself names it.
-  const payerStated = !sourceTexts || isStatedIn(facts.payer, sourceTexts);
+  const payerStated = !sourceDocuments || isStatedIn(facts.payer, sourceDocuments.map(doc => doc.text));
   const payer = sampleDescription && !payerStated ? PAYER_NOT_STATED : facts.payer;
+  // The authorization status is this preview's own reading of the payer letter, so it names that line.
+  const authorizationStated = sourceDocuments && hasPayerApprovalLetter(sourceDocuments);
+  const authorizationShown = sampleDescription && payerAuthorization;
 
   return (
     <div style={{ marginBottom: 20 }}>
@@ -83,11 +88,11 @@ export default function FactCards({ facts, onEvidenceClick, onCitationOrigin, sa
       <div style={{ ...workbenchStyles.cardGrid, marginBottom: 12 }}>
         <Card label="Payer" value={payer} />
         <Card label="Service" value={facts.service_requested} />
-        <Card label={sampleDescription && payerAuthorization ? "Authorization status" : "Denial Reason"}
-          value={sampleDescription && payerAuthorization ? "Payer authorized; human review pending" : facts.denial_reason} />
+        <Card label={authorizationShown ? "Authorization status" : "Denial Reason"}
+          value={authorizationShown ? (authorizationStated ? authorizationCase001.text : PAYER_NOT_STATED) : facts.denial_reason} />
         {sampleDescription ? <div className="sample-confidence">
-          <span>{pct}</span> · Precomputed confidence
-          <p>Confidence is a precomputed sample value, not measured accuracy.</p>
+          <span>Confidence not shown</span>
+          <p>{CONFIDENCE_NOT_SHOWN}</p>
         </div> : <WorkbenchField
           label="Confidence"
           style={{ background: confidenceBg(facts.confidence) }}
@@ -114,6 +119,23 @@ export default function FactCards({ facts, onEvidenceClick, onCitationOrigin, sa
           </div>
         </WorkbenchField>}
       </div>
+
+      {authorizationShown && authorizationStated && (
+        <div role="group" aria-labelledby={authorizationId}>
+          <div id={authorizationId} className="sample-evidence-label">Source for the authorization status</div>
+          <p className="sample-evidence-scope">
+            This preview reads the status from the payer letter. The citation is not one of the recorded citations below.
+          </p>
+          <SampleCitation
+            label={(sourceLabel ?? formatDocumentLabel)("denial-letter")}
+            quote={AUTHORIZATION_QUOTE}
+            onActivate={(origin) => {
+              onCitationOrigin?.(origin);
+              onEvidenceClick("denial-letter", AUTHORIZATION_QUOTE);
+            }}
+          />
+        </div>
+      )}
 
       {facts.evidence_refs.length > 0 && (
         <div style={{ marginTop: 4 }} role={sampleDescription ? "group" : undefined}

@@ -70,6 +70,13 @@ describe("GapAnalysisTable", () => {
     expect(screen.getByText("Conflicting info about dates")).toBeInTheDocument();
   });
 
+  it("labels multiple saved findings in sample mode", () => {
+    const findings = { ...baseFindings, conflicts: ["First entry", "Second entry"] };
+    render(<GapAnalysisTable sample facts={baseFacts} findings={findings} onEvidenceClick={() => {}} />);
+    expect(screen.getByText("Recorded findings")).toBeVisible();
+    expect(screen.queryByText(/^(Recorded finding|Recorded conflicts?|Conflicts)$/i)).not.toBeInTheDocument();
+  });
+
   it("hides conflicts section when empty", () => {
     render(
       <GapAnalysisTable facts={baseFacts} findings={baseFindings} onEvidenceClick={() => {}} />
