@@ -13,7 +13,7 @@ The data consists of three fictional denial-review cases and two example policie
 | [Saved case-002 snapshot](../data/cases/case-002/saved_demo_run.json) | Supplies the read-only case-002 preview. Its bytes match the [case-002 mock snapshot](../data/cases/case-002/mock_run.json). |
 | [Facility A](../data/policies/facility-a.md) and [Facility B](../data/policies/facility-b.md) | Fictional Markdown policy examples used by keyword retrieval. They carry no claim of payer authority or current clinical guidance. |
 
-Case-001 illustrates an approval-oriented path, case-002 missing documentation, and case-003 conflicting denial rationale and escalation. These scenarios do not cover the range of real denial review.
+Case-001 illustrates an approval-oriented path, case-002 missing documentation, and case-003 a recorded escalation for compliance review. These scenarios do not cover the range of real denial review.
 
 Cases 001 and 003 use the display fixtures bundled in `frontend/src/case-001.preview.json` and `frontend/src/case-003.preview.json`. Each challenge judgment is authored for the supplied fictional packet.
 

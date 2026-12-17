@@ -3,5 +3,5 @@
   "facility_id": "facility-a",
   "scenario_title": "Conflicting denial reasons",
   "expected_path_type": "escalation",
-  "summary": "Medical-necessity and documentation issues conflict, so the case should escalate instead of drafting an appeal."
+  "summary": "The denial letter gives two reasons, medical necessity and incomplete documentation, and directs conflicting cases to compliance review. The saved findings flag this case for escalation. No appeal draft was generated."
 }

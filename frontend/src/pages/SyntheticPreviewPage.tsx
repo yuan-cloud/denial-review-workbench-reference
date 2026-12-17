@@ -7,6 +7,7 @@ import DocumentPanel, { sampleDocumentHeading } from "../components/DocumentPane
 import FactCards from "../components/FactCards";
 import GapAnalysisTable from "../components/GapAnalysisTable";
 import ReadOnlyRecommendation from "../components/ReadOnlyRecommendation";
+import { claims, hasPayerApprovalLetter } from "../source-claims";
 import { formatDocumentLabel, WorkbenchNotice, WorkbenchPanel, WorkbenchScreen } from "../ui/workbench";
 
 const CHALLENGE_PANEL_ID = "evidence-challenge-panel";
@@ -18,9 +19,9 @@ const titles = {
 };
 
 const outcomes = {
-  "case-001": ["Payer authorization received", "The payer authorized the visits. Human workbench approval is pending. The packet gives order and note dates, but no service date to verify the 30-day window."],
-  "case-002": ["Supporting documentation is missing", "Inspect the two missing items and the example next action below."],
-  "case-003": ["Escalated for compliance review", "No appeal draft was generated. The denial letter gives two reasons, medical necessity and incomplete documentation, and says conflicting reasons need compliance review before an appeal. This sample’s policy has a matching rule. The clinical notes say the required functional assessment is overdue."],
+  "case-001": ["Payer authorization received", "The payer authorized the visits. Human workbench approval is pending. The request says an April 8 physician order was attached. The packet contains an April 7 clinical note but no physician order. With no service date for the requested visits, the 30-day window cannot be checked."],
+  "case-002": ["Supporting documentation reported missing", `${claims.queueCase002.text} Inspect the two requirements and the example next action below.`],
+  "case-003": ["Escalated for compliance review", "No appeal draft was generated. The denial letter gives two reasons, medical necessity and incomplete documentation, and says conflicting reasons need compliance review before an appeal. This sample’s policy has a matching rule. The packet does not show that the two reasons contradict each other. " + claims.criterionCase003.text],
 };
 
 const case002Notes = new Map([
@@ -55,7 +56,12 @@ function Preview({ caseId, onBack }: Required<Props>) {
     setError(null);
     setSample(null);
     getPublicPreview(caseId).then((value) => {
-      if (current) setSample(value);
+      if (!current) return;
+      if (caseId === "case-001" && !hasPayerApprovalLetter(value.documents)) {
+        setError("The payer letter could not be verified for this sample.");
+        return;
+      }
+      setSample(value);
     }).catch((reason: unknown) => {
       if (current) setError(reason instanceof ApiError && reason.status === 404
         ? "This sample is temporarily unavailable. Please retry."
@@ -113,6 +119,7 @@ function Preview({ caseId, onBack }: Required<Props>) {
             <section aria-labelledby="sample-outcome">
               <h2 id="sample-outcome">{outcome}</h2>
               <p>{detail}</p>
+              {caseId === "case-003" && <p className="preview-stage"><strong>Stage not established.</strong> {claims.stageCase003.text}</p>}
               <p role="status" className="preview-meta">{sample.documents.length} synthetic documents{caseId !== "case-001" && ` · ${sample.findings.missing_items.length} missing item${sample.findings.missing_items.length === 1 ? "" : "s"}`}</p>
             </section>
             <nav className="sample-section-nav" aria-label="Case sections">
@@ -136,7 +143,7 @@ function Preview({ caseId, onBack }: Required<Props>) {
                 <div id="sample-review" role="region" aria-label="Review findings" tabIndex={-1}>
                   <FactCards payerAuthorization={caseId === "case-001"} facts={sample.facts} onEvidenceClick={showEvidence} onCitationOrigin={rememberCitation}
                     sampleDescription="Structured facts from this synthetic sample."
-                    sourceLabel={sourceLabel} sourceTexts={sample.documents.map(doc => doc.text)}
+                    sourceLabel={sourceLabel} sourceDocuments={sample.documents}
                     onBrowseSources={() => document.getElementById("sample-documents")?.focus()} />
                   <GapAnalysisTable sample facts={sample.facts} findings={sample.findings} onEvidenceClick={showEvidence}
                     clinicalNotes={sample.documents.find(doc => doc.doc_id === "notes" && doc.type === "clinical_notes")}

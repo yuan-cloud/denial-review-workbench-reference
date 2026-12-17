@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi } from "vitest";
 import FactCards from "./FactCards";
+import { CONFIDENCE_NOT_SHOWN } from "../source-claims";
 import type { CaseFacts } from "../types";
 
 const baseFacts: CaseFacts = {
@@ -23,8 +24,11 @@ describe("FactCards", () => {
     render(<FactCards facts={baseFacts} onEvidenceClick={() => {}}
       sampleDescription="Structured facts from this synthetic sample." />);
     expect(screen.getByText("Structured facts from this synthetic sample.")).toBeInTheDocument();
-    expect(screen.getByText("85%")).toBeVisible();
-    expect(screen.getByText("Confidence is a precomputed sample value, not measured accuracy.")).toBeVisible();
+    // The stored number is not calibrated, so the sample view does not show it.
+    expect(screen.queryByText("85%")).not.toBeInTheDocument();
+    expect(screen.getByText("Confidence not shown")).toBeVisible();
+    expect(screen.getByText(CONFIDENCE_NOT_SHOWN)).toBeVisible();
+    expect(document.body.textContent).not.toMatch(/\d+%/);
     expect(screen.queryByText("High")).not.toBeInTheDocument();
     expect(screen.queryByText(/first model pass/)).not.toBeInTheDocument();
   });

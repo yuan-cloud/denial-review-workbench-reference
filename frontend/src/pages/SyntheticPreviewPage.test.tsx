@@ -8,17 +8,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import sampleJson from "../../../data/cases/case-002/saved_demo_run.json?raw";
 import payerFixture from "../case-001.preview.json?raw";
 import escalationFixture from "../case-003.preview.json?raw";
+import * as api from "../api";
 import type { SavedSample } from "../api";
 import type { EvidenceRef } from "../types";
 import SyntheticPreviewPage from "./SyntheticPreviewPage";
 import FactCards from "../components/FactCards";
 import GapAnalysisTable from "../components/GapAnalysisTable";
+import { AUTHORIZATION_QUOTE, CONFIDENCE_NOT_SHOWN, CONFLICT_SCOPE, MISSING_MEANS, REPORTED_ATTACHMENT_NOTE, claims, reportedAttachmentLines } from "../source-claims";
 
 const sample = JSON.parse(sampleJson);
 // Titles of the document regions, as the reviewer reads them on the page.
 const regionTitle: Record<string, string> = {
   "denial-letter": "Denial Letter", "auth-request": "Authorization Request", notes: "Clinical Notes",
 };
+// Case 001 also shows one citation the preview itself derives from the payer letter. It comes first on the page.
+const withDerived = (id: string, refs: EvidenceRef[]): EvidenceRef[] =>
+  id === "case-001" ? [{ doc_id: "denial-letter", quote: AUTHORIZATION_QUOTE }, ...refs] : refs;
 const paragraphs = (status: HTMLElement) => Array.from(status.querySelectorAll("p"), p => p.textContent);
 const mockFetch = vi.fn();
 vi.stubGlobal("fetch", mockFetch);
@@ -55,11 +60,15 @@ describe("SyntheticPreviewPage", () => {
     expect(screen.getByText("Synthetic example · Read-only · No live AI analysis")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Case 002: Missing documentation (sample)");
     expect(screen.getByText("3 synthetic documents · 2 missing items")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Policy excerpts saved with this sample" })).toBeVisible();
+    expect(screen.queryByText(/Retrieved policy text from/)).not.toBeInTheDocument();
+    expect(Array.from(document.querySelectorAll(".sample-policy-text section"), section => section.lastChild?.textContent)).toEqual(sample.retrieved_policy_sections);
     for (const doc of sample.documents) expect(screen.getByText(doc.text)).toBeInTheDocument();
     for (const missing of sample.findings.missing_items) expect(screen.getByText(missing)).toBeInTheDocument();
     expect(screen.getAllByText("Missing", { exact: true })).toHaveLength(2);
-    expect(screen.getByText("86%")).toBeInTheDocument();
-    expect(screen.getByText("Confidence is a precomputed sample value, not measured accuracy.")).toBeInTheDocument();
+    expect(screen.getByText("Confidence not shown")).toBeInTheDocument();
+    expect(screen.getByText(CONFIDENCE_NOT_SHOWN)).toBeInTheDocument();
+    expect(screen.queryByText("86%")).not.toBeInTheDocument();
     expect(screen.getByText("Structured facts from this synthetic sample.")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Example next action" })).toHaveTextContent(sample.recommendation.draft_text);
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
@@ -210,6 +219,24 @@ describe("SyntheticPreviewPage", () => {
 });
 
 describe("local case outcomes", () => {
+  it("withholds authorization when only another document contains the payer quotation", async () => {
+    const value = structuredClone(await api.getPublicPreview("case-001"));
+    const letter = value.documents.find(doc => doc.doc_id === "denial-letter")!;
+    const notes = value.documents.find(doc => doc.doc_id === "notes")!;
+    expect(letter.text).toContain(AUTHORIZATION_QUOTE);
+    letter.text = letter.text.replace(AUTHORIZATION_QUOTE, "");
+    notes.text += " " + AUTHORIZATION_QUOTE;
+    vi.spyOn(api, "getPublicPreview").mockResolvedValueOnce(value);
+    render(<SyntheticPreviewPage caseId="case-001" onBack={() => {}} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("The payer letter could not be verified");
+    expect(screen.queryByText("Payer authorization received")).not.toBeInTheDocument();
+    expect(screen.queryByText("The payer approved the requested visits.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Authorization status")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Payer authorization letter.*Authorization approved/i })).not.toBeInTheDocument();
+    expect(screen.queryByText("Payer authorized; human review pending")).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Source for the authorization status" })).not.toBeInTheDocument();
+  });
+
   it("separates payer authorization, human review and the missing service date", async () => {
     render(<SyntheticPreviewPage caseId="case-001" onBack={() => {}} />);
     expect(await screen.findByRole("heading", { name: "Payer authorization received" })).toBeVisible();
@@ -223,17 +250,21 @@ describe("local case outcomes", () => {
     expect(screen.queryByText("Present")).not.toBeInTheDocument();
     expect(screen.queryByText(/Proceed with/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Example next action" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /approve|run review|replay/i })).not.toBeInTheDocument();
+    // No action control. A citation button may quote the payer's own word, "Authorization approved."
+    const group = screen.getByRole("group", { name: "Source for the authorization status" });
+    const citation = within(group).getByRole("button", { name: "Payer authorization letter “Authorization approved.”" });
+    expect(citation).toHaveClass("sample-citation");
+    expect(screen.queryAllByRole("button", { name: /approve|run review|replay/i })).toEqual([citation]);
     expect(mockFetch).not.toHaveBeenCalled();
   });
 
-  it("shows the escalation conflict and missing assessment without a draft or action", async () => {
+  it("shows the recorded finding and missing assessment without a draft or action", async () => {
     render(<SyntheticPreviewPage caseId="case-003" onBack={() => {}} />);
     expect(await screen.findByRole("heading", { name: "Escalated for compliance review" })).toBeVisible();
     expect(screen.getByRole("region", { name: "Denial Letter" })).toBeVisible();
     expect(screen.getByText("denial cites both medical necessity and incomplete documentation")).toBeVisible();
-    // The conflict is the recorded analysis's finding, and is labelled as that.
-    expect(screen.getByText("Recorded conflict")).toBeVisible();
+    expect(screen.getByText("Recorded finding")).toBeVisible();
+    expect(screen.queryByText(/^Recorded (conflicts?|findings)$/i)).not.toBeInTheDocument();
     expect(screen.queryByText("Conflicts")).not.toBeInTheDocument();
     expect(screen.getByRole("row", { name: /functional assessment within 60 days Missing/i })).toBeVisible();
     // The summary says which record states what. The records do state it:
@@ -246,9 +277,15 @@ describe("local case outcomes", () => {
     expect(summary).toHaveTextContent("No appeal draft was generated.");
     expect(summary).toHaveTextContent("The denial letter gives two reasons, medical necessity and incomplete documentation, and says conflicting reasons need compliance review before an appeal.");
     expect(summary).toHaveTextContent("This sample’s policy has a matching rule.");
-    expect(summary).toHaveTextContent("The clinical notes say the required functional assessment is overdue.");
+    expect(summary).toHaveTextContent(claims.criterionCase003.text);
+    expect(summary).toHaveTextContent("The packet does not show that the two reasons contradict each other.");
+    expect(summary).toHaveTextContent("Stage not established. " + claims.stageCase003.text);
+    const scope = screen.getByText(CONFLICT_SCOPE);
+    expect(scope).toBeVisible();
+    expect(scope).toHaveTextContent("The letter lists two reasons and directs conflicting cases to compliance review.");
+    expect(scope).toHaveTextContent("The saved findings flag this case for escalation.");
     // It does not restate a record's claim as the page's own finding.
-    expect(summary).not.toHaveTextContent(/The payer cites both|\. The required functional assessment is overdue|reasons (?:are|is) (?:incompatible|contradictory)/);
+    expect(summary).not.toHaveTextContent(/The payer cites both|\. The required functional assessment is overdue|the required functional assessment|reasons (?:are|is) (?:incompatible|contradictory)/);
     expect(screen.queryByRole("region", { name: "Example next action" })).not.toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /approve|run review|replay/i })).not.toBeInTheDocument();
@@ -258,7 +295,7 @@ describe("local case outcomes", () => {
   for (const [id, fixture] of [["case-001", payerFixture], ["case-003", escalationFixture]] as const) {
     it(`returns to the initiating control for every ${id} citation`, async () => {
       const { facts, findings } = JSON.parse(fixture);
-      const refs: EvidenceRef[] = [...facts.evidence_refs, ...findings.evidence_refs];
+      const refs = withDerived(id, [...facts.evidence_refs, ...findings.evidence_refs]);
       render(<SyntheticPreviewPage caseId={id} onBack={() => {}} />);
       const controls = await screen.findAllByRole("button", { name: /“/ });
       expect(controls).toHaveLength(refs.length);
@@ -295,7 +332,14 @@ describe("local case outcomes", () => {
     const quotes = (group: HTMLElement) => quoted(group).map(button => button.querySelector(".sample-citation-quote")!.textContent);
     expect(quotes(factsGroup)).toEqual(facts.evidence_refs.map(ref => `“${ref.quote}”`));
     expect(quotes(gapGroup)).toEqual(findings.evidence_refs.map(ref => `“${ref.quote}”`));
-    expect(screen.getAllByRole("button", { name: /“/ })).toHaveLength(facts.evidence_refs.length + findings.evidence_refs.length);
+    // Case 001 adds one citation the preview derives from the payer letter, in its own group, apart from the recorded ones.
+    const derived = screen.queryByRole("group", { name: "Source for the authorization status" });
+    if (id === "case-001") {
+      expect(derived).toHaveTextContent("The citation is not one of the recorded citations below.");
+      expect(within(derived!).getAllByRole("button")).toHaveLength(1);
+      expect(within(derived!).getByRole("button")).toHaveAccessibleName(`Payer authorization letter “${AUTHORIZATION_QUOTE}”`);
+    } else expect(derived).toBeNull();
+    expect(screen.getAllByRole("button", { name: /“/ })).toHaveLength(facts.evidence_refs.length + findings.evidence_refs.length + (derived ? 1 : 0));
     for (const button of screen.getAllByRole("button", { name: /“/ })) {
       expect(button).not.toHaveAttribute("aria-describedby");
       expect(button.closest("td")).toBeNull();
@@ -321,7 +365,7 @@ describe("local case outcomes", () => {
     expect(screen.queryByRole("button", { name: "Return to citation" })).not.toBeInTheDocument();
   });
 
-  const MISSING = "Missing means the requirement is not met in this packet: the document is absent, or it falls outside the required window.";
+  const MISSING = MISSING_MEANS;
   const TIMING = "Timing not established means the document is recorded as present, but the packet gives no service date to check the window against.";
   it.each([
     ["case-001", payerFixture, [TIMING]],
@@ -345,6 +389,89 @@ describe("local case outcomes", () => {
   });
 });
 
+
+describe("source attribution on the public preview", () => {
+  const documentsOf = (fixture: string): { doc_id: string; text: string }[] => JSON.parse(fixture).documents;
+
+  it("case-001: every reported attachment is labelled where it is cited and where it is read, and nothing else is", async () => {
+    render(<SyntheticPreviewPage caseId="case-001" onBack={() => {}} />);
+    await screen.findByRole("heading", { name: "Payer authorization received" });
+    const expected = documentsOf(payerFixture).flatMap(doc => reportedAttachmentLines(doc.text));
+    expect(expected).toHaveLength(3);
+    // Citations: the two recorded ones that quote an attachment carry the note; the payer-letter one does not.
+    const noted = Array.from(document.querySelectorAll(".sample-citation-note"));
+    expect(noted.map(n => n.textContent)).toEqual([REPORTED_ATTACHMENT_NOTE, REPORTED_ATTACHMENT_NOTE]);
+    for (const note of noted) expect(note.previousElementSibling).toHaveClass("sample-citation");
+    // The note is outside every citation's accessible name, so each name keeps one format.
+    for (const button of screen.getAllByRole("button", { name: /“/ })) expect(button).not.toHaveAccessibleName(/not inspected/);
+    // Documents: the note follows exactly the documents that contain a reported line, and quotes it.
+    const notes = Array.from(document.querySelectorAll(".sample-reported-note"));
+    expect(notes).toHaveLength(2);
+    for (const note of notes) expect(note).toHaveTextContent("No attachment is part of this packet, so none was inspected.");
+    expect(notes.map(note => note.closest("section")?.id)).toEqual(["doc-auth-request", "doc-notes"]);
+    expect(within(document.getElementById("doc-denial-letter")!).queryByText(/reports an attachment/)).toBeNull();
+  });
+
+  it.each(["case-002", "case-003"] as const)("%s: no attachment note appears, because no source line reports one", async id => {
+    mockFetch.mockResolvedValue(ok(sample));
+    render(<SyntheticPreviewPage caseId={id} onBack={() => {}} />);
+    await screen.findByRole("region", { name: "Source documents" });
+    expect(document.querySelector(".sample-citation-note, .sample-reported-note")).toBeNull();
+  });
+
+  it("case-001: the April 7 clinical note is present, but the physician order and requested service date are absent", async () => {
+    render(<SyntheticPreviewPage caseId="case-001" onBack={() => {}} />);
+    const summary = await screen.findByRole("region", { name: "Payer authorization received" });
+    expect(document.getElementById("doc-notes")).toHaveTextContent("Patient seen 04/07/2026.");
+    expect(summary).toHaveTextContent("The request says an April 8 physician order was attached.");
+    expect(summary).toHaveTextContent("The packet contains an April 7 clinical note but no physician order.");
+    expect(summary).toHaveTextContent("With no service date for the requested visits, the 30-day window cannot be checked.");
+    expect(summary).not.toHaveTextContent(/contains none of them/i);
+    expect(summary.textContent).not.toMatch(/\d{2}\/\d{2}\/\d{4}/);
+    expect(summary.textContent).not.toMatch(/verified|all required documentation (?:is )?present/i);
+  });
+
+  it("case-003: the stage notice is shown on that case only and carries the attributed sentence", async () => {
+    render(<SyntheticPreviewPage caseId="case-003" onBack={() => {}} />);
+    await screen.findByRole("heading", { name: "Escalated for compliance review" });
+    expect(document.querySelectorAll(".preview-stage")).toHaveLength(1);
+    expect(document.querySelector(".preview-stage")).toHaveTextContent("Stage not established. " + claims.stageCase003.text);
+  });
+
+  it.each(["case-001", "case-002"] as const)("%s: no stage notice and no conflict-scope sentence", async id => {
+    mockFetch.mockResolvedValue(ok(sample));
+    render(<SyntheticPreviewPage caseId={id} onBack={() => {}} />);
+    await screen.findByRole("region", { name: "Source documents" });
+    expect(document.querySelector(".preview-stage")).toBeNull();
+    expect(screen.queryByText(CONFLICT_SCOPE)).toBeNull();
+    expect(screen.queryByText(/^(Recorded (findings?|conflicts?)|Conflicts)$/i)).not.toBeInTheDocument();
+  });
+
+  it("case-002: the missing and stale items are attributed to the notes, not to the denial letter", async () => {
+    mockFetch.mockResolvedValue(ok(sample));
+    render(<SyntheticPreviewPage caseId="case-002" onBack={() => {}} />);
+    const summary = await screen.findByRole("region", { name: "Supporting documentation reported missing" });
+    expect(summary).toHaveTextContent(claims.queueCase002.text);
+    expect(screen.getByRole("table")).toHaveAccessibleDescription(MISSING_MEANS);
+  });
+
+  it.each(["case-001", "case-002", "case-003"] as const)("%s: shows no confidence percentage anywhere in the sample view", async id => {
+    mockFetch.mockResolvedValue(ok(sample));
+    render(<SyntheticPreviewPage caseId={id} onBack={() => {}} />);
+    await screen.findByRole("region", { name: "Source documents" });
+    expect(screen.getByText("Confidence not shown")).toBeVisible();
+    expect(screen.getByText(CONFIDENCE_NOT_SHOWN)).toBeVisible();
+    expect(document.body.textContent).not.toMatch(/\b\d{2,3}\s?%/);
+  });
+
+  it("the operator view keeps its own wording: no sample notes, no stage notice, and the confidence percentage", () => {
+    const value = JSON.parse(payerFixture);
+    render(<FactCards facts={value.facts} onEvidenceClick={() => {}} />);
+    expect(screen.getByText("95%")).toBeInTheDocument();
+    expect(document.querySelector(".sample-confidence, .sample-citation-note")).toBeNull();
+    expect(screen.queryByText("Confidence not shown")).toBeNull();
+  });
+});
 
 describe("verified challenge journey", () => {
   const oracle = [
@@ -506,7 +633,8 @@ describe("verified challenge journey", () => {
     expect(screen.getByText("Payer authorized; human review pending")).toBeVisible();
     expect(screen.getByRole("group", { name: "Citation recorded for the extracted facts" }).querySelector(".sample-citation")).not.toBeNull();
     expect(screen.getByRole("group", { name: "Citation recorded for the gap analysis" }).querySelector(".sample-citation")).not.toBeNull();
-    expect(screen.getByText("95%")).toBeVisible();
+    expect(screen.getByText("Confidence not shown")).toBeVisible();
+    expect(screen.queryByText("95%")).not.toBeInTheDocument();
     expect(document.body.textContent).not.toContain("—");
   });
 
@@ -551,7 +679,7 @@ describe("highlight ownership and disclosure", () => {
   for (const { id, fixture } of cases) {
     it(`${id}: a findings highlight survives opening and closing the challenge, by either control`, async () => {
       mockFetch.mockResolvedValue(ok(sample));
-      const refs: EvidenceRef[] = [...JSON.parse(fixture).facts.evidence_refs, ...JSON.parse(fixture).findings.evidence_refs];
+      const refs = withDerived(id, [...JSON.parse(fixture).facts.evidence_refs, ...JSON.parse(fixture).findings.evidence_refs]);
       render(<SyntheticPreviewPage caseId={id} onBack={() => {}} />);
       const citation = (await screen.findAllByRole("button", { name: /“/ }))[0];
       await userEvent.click(citation);
@@ -629,7 +757,7 @@ describe("highlight ownership and disclosure", () => {
     it(`${id}: every citation is named for the document region it opens, in one format`, async () => {
       mockFetch.mockResolvedValue(ok(sample));
       const value = JSON.parse(fixture);
-      const refs: EvidenceRef[] = [...value.facts.evidence_refs, ...value.findings.evidence_refs];
+      const refs = withDerived(id, [...value.facts.evidence_refs, ...value.findings.evidence_refs]);
       render(<SyntheticPreviewPage caseId={id} onBack={() => {}} />);
       const controls = await screen.findAllByRole("button", { name: /“/ });
       expect(controls).toHaveLength(refs.length);

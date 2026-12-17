@@ -1,6 +1,7 @@
 import { useId } from "react";
 import type { CaseDocument, CaseFacts, CaseFindings } from "../types";
 import SampleCitation from "./SampleCitation";
+import { CONFLICT_SCOPE, MISSING_MEANS } from "../source-claims";
 import {
   formatDocumentLabel,
   palette,
@@ -189,7 +190,7 @@ export default function GapAnalysisTable({ sample = false, facts, findings, onEv
 
       {legend && (
         <div id={legendId} className="sample-gap-legend">
-          {explainMissing && <p>Missing means the requirement is not met in this packet: the document is absent, or it falls outside the required window.</p>}
+          {explainMissing && <p>{MISSING_MEANS}</p>}
           {explainTiming && <p>Timing not established means the document is recorded as present, but the packet gives no service date to check the window against.</p>}
         </div>
       )}
@@ -212,7 +213,7 @@ export default function GapAnalysisTable({ sample = false, facts, findings, onEv
               marginBottom: 4,
             }}
           >
-            {sample ? (findings.conflicts.length === 1 ? "Recorded conflict" : "Recorded conflicts") : "Conflicts"}
+            {sample ? (findings.conflicts.length === 1 ? "Recorded finding" : "Recorded findings") : "Conflicts"}
           </div>
           {findings.conflicts.map((c, i) => (
             <div
@@ -228,6 +229,7 @@ export default function GapAnalysisTable({ sample = false, facts, findings, onEv
               {c}
             </div>
           ))}
+          {sample && <p className="sample-conflict-scope">{CONFLICT_SCOPE}</p>}
         </div>
       )}
 

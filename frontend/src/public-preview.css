@@ -294,6 +294,26 @@ body:has(.public-preview) {
 }
 .public-preview #sample-documents button { margin-top: 12px; }
 
+/* Reported attachments, conflict scope and stage. A packet's own report is marked as a report. */
+.public-preview .sample-citation-note {
+  display: block;
+  margin: 4px 0 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #475467;
+}
+.public-preview .sample-reported-note,
+.public-preview .sample-conflict-scope {
+  margin: 10px 0 0;
+  max-width: 72ch;
+  color: #475467;
+  font-size: 14px;
+}
+.preview-summary .preview-stage {
+  margin: 8px 0 0;
+  max-width: 72ch;
+}
+
 /* Evidence challenge. */
 .evidence-challenge {
   min-width: 0;

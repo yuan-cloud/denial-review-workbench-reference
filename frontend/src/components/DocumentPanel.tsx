@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import type { CaseDocument } from "../types";
+import { reportedAttachmentLines } from "../source-claims";
 import {
   formatDocumentLabel,
   palette,
@@ -256,6 +257,12 @@ export default function DocumentPanel({
               >
                 {isActive && quoteMatch ? highlightText(doc.text, quoteMatch) : doc.text}
               </div>
+              {sample && reportedAttachmentLines(doc.text).length > 0 && (
+                <p className="sample-reported-note">
+                  This document reports an attachment ({reportedAttachmentLines(doc.text).map(line => `\u201c${line}\u201d`).join(", ")}).
+                  No attachment is part of this packet, so none was inspected.
+                </p>
+              )}
               {isActive && returnButton}
             </section>
           );
@@ -265,9 +272,9 @@ export default function DocumentPanel({
       {retrievedPolicySections.length > 0 && (
         <div style={workbenchStyles.dividerTop}>
           <WorkbenchSectionHeading
-            title="Policy Excerpts"
+            title={sample ? "Policy excerpts saved with this sample" : "Policy Excerpts"}
             description={
-              policyPackLabel
+              sample ? undefined : policyPackLabel
                 ? `Retrieved policy text from the ${policyPackLabel} pack.`
                 : "Retrieved policy text from the active facility pack."
             }

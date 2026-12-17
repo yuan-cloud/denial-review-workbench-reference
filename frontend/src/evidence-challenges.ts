@@ -27,7 +27,7 @@ const exercises: Record<SampleCaseId, Exercise> = {
   "case-001": {
     caseId: "case-001", claim: "The physician order is within 30 days of the requested service.",
     answer: "Not established",
-    explanation: "The order is dated 04/08/2026, but the requested service date is absent. One date cannot establish the interval. The payer authorization letter says “All required documentation received and verified.” It does not mention the physician order, a service date or the 30-day window, so it does not establish this interval either. Payer authorization and pending human workbench approval are separate.",
+    explanation: "The authorization request reports a physician order dated 04/08/2026. The packet does not include the order, and the requested service date is absent. One date cannot establish the interval. The payer authorization letter says “All required documentation received and verified.” It does not mention the physician order, a service date or the 30-day window, so it does not establish this interval either. Payer authorization and pending human workbench approval are separate.",
     policy: windowPolicy, source: "Authorization Request", group: "facts",
     docId: "auth-request", docType: "auth_request", quote: order,
     digest: "6eb1c17d896a255772fa55d15f351a59c49cfca84a4e7d86334fccc990acc696",
