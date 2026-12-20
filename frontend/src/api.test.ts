@@ -39,6 +39,10 @@ describe("resolveApiBase", () => {
     expect(resolveApiBase()).toBe("http://localhost:8000");
   });
 
+  it("resolves the public root base to same-origin request paths", () => {
+    expect(resolveApiBase("/")).toBe("");
+  });
+
   it("trims trailing slash from configured base", () => {
     expect(resolveApiBase("http://example.test/api/")).toBe(
       "http://example.test/api"
