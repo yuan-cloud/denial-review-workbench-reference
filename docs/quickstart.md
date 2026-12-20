@@ -54,7 +54,7 @@ Starting a run may incur provider charges and append logs under `data/runs/`. Ap
 
 ## Builds and verification
 
-Ordinary `bun run build` uses the current frontend environment and does not apply the public guard. The separately defined `build:public` requires production mode, the exact configured public API base, and complete absence of `VITE_OPERATOR_UI`. The guard checks build configuration; it does not verify the configured server.
+Ordinary `bun run build` uses the current frontend environment and does not apply the public guard. The separately defined `build:public` requires production mode, `VITE_API_BASE=/` exactly, and complete absence of `VITE_OPERATOR_UI`. The guarded preview requests its case list and case 002 snapshot from the origin serving the page. The guard checks build configuration; it does not verify a deployed server.
 
 `scripts/build-public-site.sh <newOutDir> [expected.sha256]`, run from the repository root of a clean checkout with `frontend/node_modules` installed, builds the read-only preview from the committed revision. It exports the commit, runs `build:public` twice in separate copies, adds the two fixed responses that the preview reads (`cases` and `demo-fallback/case-002`, written by `scripts/static_responses.py`) and requires both results to be byte-identical. With an expected file list it also requires the site to match that list and marks the manifest as a release build. It installs, deploys and deletes nothing.
 
