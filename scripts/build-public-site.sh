@@ -21,7 +21,7 @@ set -uo pipefail
 stop() { echo "STOP: $*"; exit 2; }
 [ $# -ge 1 ] && [ $# -le 2 ] || stop "usage: scripts/build-public-site.sh <newOutDir> [expected.sha256]"
 OUT="$1"; EXPECTED="${2:-}"; PY="${DRW_PYTHON:-python3}"
-API_BASE="https://workbench.yuanliu.dev"
+API_BASE="/"
 EXPECT_BUN="${EXPECT_BUN:-1.3.8}"; EXPECT_NODE="${EXPECT_NODE:-v22.19.0}"
 EXPORTED=(frontend data backend scripts)
 
@@ -86,7 +86,8 @@ grep -rlE 'sourceMappingURL|127\.0\.0\.1' "$OUT/site-1" >/dev/null; rc=$?
 # The bundle keeps the unused development default as one string literal; any other local address is refused.
 LOCAL="$(cat "$OUT"/site-1/assets/*.js "$OUT/site-1/index.html" | { grep -o 'localhost[^"]*' || true; } | LC_ALL=C sort | uniq -c | tr -s ' ' | sed 's/^ //')" || stop "cannot search for local addresses"
 [ -z "$LOCAL" ] || [ "$LOCAL" = "1 localhost:8000" ] || stop "unexpected local address in output: $LOCAL"
-grep -rqF "$API_BASE" "$OUT/site-1/assets" || stop "output does not contain the public API base"
+grep -rlF 'https://workbench.yuanliu.dev' "$OUT/site-1/assets" >/dev/null; rc=$?
+[ "$rc" -eq 1 ] || stop "output references the former public API origin, or could not be searched (grep exit $rc)"
 if [ -n "$EXPECTED" ]; then
   cmp -s <(LC_ALL=C sort -k2 "$EXPECTED") <(LC_ALL=C sort -k2 "$OUT/site-1.sha256") || { diff <(LC_ALL=C sort -k2 "$EXPECTED") <(LC_ALL=C sort -k2 "$OUT/site-1.sha256"); stop "site differs from the expected list"; }
   EXPECTED_SHA="$(shasum -a 256 <"$EXPECTED" | cut -d' ' -f1)" || stop "cannot hash the expected list"
