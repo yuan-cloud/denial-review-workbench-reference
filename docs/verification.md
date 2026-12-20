@@ -22,6 +22,8 @@ CI used loopback services and the ordinary frontend build. The guarded public bu
 
 ## Hosted sample
 
+### December 9, 2026
+
 On December 9, 2026, the canonical URL `https://workbench.yuanliu.dev/` moved from the earlier host to a Vercel deployment of the read-only preview. The deployment serves the compiled interface and fixed responses for `GET /cases` and `GET /demo-fallback/case-002`; cases 001 and 003 are bundled in the interface. It has no Python backend, model provider, analysis, approval or replay routes. Those exist only in the local operator workflow.
 
 That day, an anonymous HTTP client and a signed-out headless Chromium on one Mac checked the canonical URL twice: first by connecting directly to Vercel's address without using public DNS, and later through public DNS. Both runs gave the same results. Each time the server presented a Let's Encrypt certificate for `*.yuanliu.dev` and `yuanliu.dev`, expiring March 1, 2027.
@@ -35,7 +37,31 @@ Before the move, the same deployment was checked at its protected, Vercel-genera
 
 These are dated observations from one client over IPv4. They show which files were served and how the routes answered at that time. They do not tie the deployed files to a specific commit of this repository: the files were compared with a frozen build, and no build from this source was compared with them. The hosted browser journey chose only the recorded answers and one of the two ungraded options. Wrong answers, the other ungraded option, reloads, reopening the challenge after closing it, visual layout, typography and screen readers were not checked on the hosted site. The December 2 local run above covered every answer choice and reloads in a local build. Behavior in other regions or browsers, and at later times, is not established.
 
-On December 19, 2026, the canonical URL moved to a new Vercel deployment of the read-only preview. According to the maintainer's build record, it was built from commit ee1382f4 of this repository with one change that is not in it: the interface requests case data from its own host instead of the fixed https://workbench.yuanliu.dev, so a copy served at another address requests its cases from that address. No check recorded here ties the deployed files to that build, and no checks of the canonical URL after the move are recorded.
+### December 19, 2026
+
+The canonical URL moved to a new Vercel deployment of the read-only preview. The maintainer's build record identifies commit [`ee1382f4`](https://github.com/yuan-cloud/denial-review-workbench-reference/commit/ee1382f4bdc14c4e8a69632008c1e3fe65edb53a) with a separately reviewed change to request case data from the page's own origin. The checked-in public build now uses that same-origin configuration.
+
+**Before the move.** The staged deployment was ready as a production-target build with no production domain attached, and its recorded build inputs matched the reviewed release: the commit, the source tree, the build environment with `VITE_API_BASE=/`, and the release manifest. Immediately before the switch, a read-only look at the Vercel project showed the candidate ready with no aliases, the then-current production deployment still eligible for rollback, and two production domains listed for promotion. These were reads of the project, not requests to the public site.
+
+**The move.** At 10:47 UTC, the Vercel dashboard showed the staged deployment as current in production with `workbench.yuanliu.dev` attached.
+
+**Not recorded.** No HTTP request to the public site and no browser session after the move is recorded here. The five response bodies below are the reviewed release files the deployment was built to serve. They were not fetched from the live site in this record. The headers and statuses the release is designed to give (no-store on the page and JSON responses, `nosniff`, the content security policy `connect-src 'self'; object-src 'none'; base-uri 'none'`, and the 403, 404 and 405 route responses) come from an offline model of the route handlers, not from live requests.
+
+| Path | Body bytes | SHA-256 |
+| --- | ---: | --- |
+| `/` | 576 | `0ff5f7fbb9f8651df5cb3e8e016285cca6cabaa884c516dbca47831224dceada` |
+| `/cases` | 1,049 | `d55d5f42ff21e487d971c3c41f22f186b591ece3f50d0c5bbe8799cee85461f6` |
+| `/demo-fallback/case-002` | 6,052 | `e1c06b9079f937c753501c0b0c4b69be7f31ffaf56e74f25d3cfd6ad55140b83` |
+| `/assets/index-CfAcmR8F.js` | 200,932 | `f4d52b04ddba8b6b8c295ae299c940b2fd00ec3a98a01016a7faf4ac1cc308bd` |
+| `/assets/index-DSZuLxSR.css` | 9,108 | `cd00bf7ec715d3dfe0cf4438367493bcc64b9babd9335d43d840b0d44cefaf3b` |
+
+### Same-origin build regression
+
+To bring the hosted fix into source, the [regression test](../frontend/src/test/publicOrigin.test.ts) builds the guarded frontend and renders its compiled entry in an isolated simulated DOM at `https://preview.example.test`. It intercepts all application fetches and supplies only the two synthetic GET responses. Run with the predecessor's pinned base, `https://workbench.yuanliu.dev`, the build requested `/cases` from that host and failed the origin assertion. With `VITE_API_BASE=/`, the queue rendered all three cases and case 002 loaded from the test page's own origin. The full frontend suite passed 482 tests, and type checking, the ordinary build and the guarded public build passed.
+
+**Local browser check, December 20, 2026.** In Chromium on one Mac, the guarded public build was served from loopback under two hostnames, with the two synthetic responses served from files. Each time it requested `/cases` and `/demo-fallback/case-002` from the serving host's own origin, listed three cases, rendered case 002 and logged no console errors. The predecessor build, which pinned `https://workbench.yuanliu.dev`, requested `/cases` from that host instead and the queue did not load; that request was blocked locally and never sent. A build with `VITE_API_BASE=http://127.0.0.1:18000` loaded the queue and case 002 from that separate API origin. This says nothing about the hosted site.
+
+A rebuild from the hash-verified source files of `a6aa890a` plus the source changes above, using the locked frontend dependencies and Bun 1.3.8, produced the same page, script and stylesheet hashes listed above. The saved case-002 file matches its listed hash, and the `/cases` body matches the staged release file. The Vercel deployment configuration, the complete commit-export release script and the promotion itself were not exercised.
 
 ## First GitHub CI run for this repository
 
@@ -104,10 +130,10 @@ On the same machine and date, again without installing anything, the earlier one
 
 ## Not established by these checks
 
-- That the hosted files were built from a specific commit of this repository, or any hosted behavior beyond the checks recorded under [Hosted sample](#hosted-sample).
+- Live HTTP and browser behavior of the public site after the December 19 promotion, and reproduction of the complete December 19 deployment configuration from a fresh checkout. The local checks above cover the source changes and the five response bodies, not the hosted deployment.
 - Per-job counts from the November 17 run beyond the conclusions recorded here. The November 11 counts come from a run on a predecessor snapshot elsewhere.
 - The quickstart exactly as documented. The November 13 check substituted backend port 18000 and reused installed dependencies; a fresh installation, the port-8000 commands and platforms other than that Linux machine were not tested. The CI workflow installs its own dependencies and starts the backend and a built frontend through its own harness, not through the quickstart commands.
-- The current routing, TLS or access control of any running server. The December 9 hosted checks and the November 10 inspection are dated observations, and the Caddy fixture tests run offline.
+- Routing, TLS or access control beyond the dated hosted checks and November 10 inspection. The Caddy fixture tests run offline.
 - Any release, deployment or rollback of the hosted site through this repository. It contains no deployment, release or rollback tooling; `build:public` is a guarded build command and the Caddy files are test fixtures. The hosted releases, including those of December 9 and December 19, were performed outside this repository.
 - Backend authentication, reviewer identity validation, or authorization for direct model and approval routes.
 - Model accuracy, calibrated confidence, policy completeness or clinical correctness.
