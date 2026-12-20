@@ -26,7 +26,7 @@ afterEach(() => {
   Object.assign(process.env, savedEnv);
 });
 
-const approvedBase = "https://workbench.yuanliu.dev";
+const approvedBase = "/";
 const resolve = (mode = "production") => resolveConfig({
   root, configFile: false, mode, plugins: [publicBuildGuard()], logLevel: "silent",
 }, "build", "production", "production");
@@ -51,12 +51,12 @@ describe("public build guard", () => {
     await expect(resolve()).rejects.toThrow("VITE_OPERATOR_UI to be absent");
   });
 
-  it.each([undefined, "", "http://localhost:8000", "https://example.test", `${approvedBase}/`, `${approvedBase}/api`, `${approvedBase}?sample=1`, ` ${approvedBase}`, `${approvedBase} `])("rejects shell API base %j without normalizing", async (base) => {
+  it.each([undefined, "", "http://localhost:8000", "https://workbench.yuanliu.dev", "https://example.test", "//", "/api", "//example.test", "/?sample=1", " /", "/ "])("rejects shell API base %j without normalizing", async (base) => {
     if (base !== undefined) process.env.VITE_API_BASE = base;
     await expect(resolve()).rejects.toThrow("VITE_API_BASE=");
   });
 
-  it.each(["", "https://example.test", ` ${approvedBase}`, `${approvedBase} `, `${approvedBase}/`, `${approvedBase}/api`, `${approvedBase}?sample=1`])("rejects env-file API base %j", async (base) => {
+  it.each(["", "https://workbench.yuanliu.dev", "https://example.test", " /", "/ ", "//", "/api", "//example.test", "/?sample=1"])("rejects env-file API base %j", async (base) => {
     writeFileSync(join(root, ".env.production"), `VITE_API_BASE="${base}"\n`);
     await expect(resolve()).rejects.toThrow("VITE_API_BASE=");
   });
