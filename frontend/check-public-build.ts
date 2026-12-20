@@ -18,8 +18,8 @@ export function publicBuildGuard(): Plugin {
       if (Object.prototype.hasOwnProperty.call(config.env, "VITE_OPERATOR_UI")) {
         throw new Error("Public builds require VITE_OPERATOR_UI to be absent, including from env files.");
       }
-      if (config.env.VITE_API_BASE !== "https://workbench.yuanliu.dev") {
-        throw new Error("Public builds require VITE_API_BASE=https://workbench.yuanliu.dev exactly.");
+      if (config.env.VITE_API_BASE !== "/") {
+        throw new Error("Public builds require VITE_API_BASE=/ exactly (same origin).");
       }
     },
   };
