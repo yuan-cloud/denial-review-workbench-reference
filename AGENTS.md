@@ -52,7 +52,7 @@ Use only in an isolated local checkout with the correct dependencies installed a
 | `frontend/` | `bun run typecheck` | TypeScript types |
 | `frontend/` | `bun run build` | Ordinary build, **not** the guarded public build |
 
-`bun run build:public` additionally requires `NODE_ENV=production`, `VITE_API_BASE=https://workbench.yuanliu.dev` exactly, and **absence** of `VITE_OPERATOR_UI` even in environment files. Its success proves build configuration, not hosted availability. The Playwright smoke and the owned-backend GET integration fixture require their documented isolation and ownership setup; avoid launching them against ambient servers.
+`bun run build:public` additionally requires `NODE_ENV=production`, `VITE_API_BASE=/` exactly (same-origin requests), and **absence** of `VITE_OPERATOR_UI` even in environment files. Its success proves build configuration, not hosted availability. The Playwright smoke and the owned-backend GET integration fixture require their documented isolation and ownership setup; avoid launching them against ambient servers.
 
 The `test_integration.py` file contains 19 unconditionally skipped paid/mutating legacy cases. A pytest exit code of zero does not mean those cases ran. Record passed, failed and skipped counts, input commits, test environment and the precise files changed. See [verification](docs/verification.md) for dated evidence.
 
